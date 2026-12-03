@@ -17,7 +17,7 @@ Caddy gets the certificate on first start, and Murmo answers at `https://chat.ex
 key are in the volume `murmo-data`, or in a directory on the machine set as `MURMO_DATA` in `.env`; such a directory
 must be owned by uid 65532, the user the server runs as (`sudo chown 65532:65532 /srv/murmo`), or the server cannot
 write to it. The image is `ghcr.io/hexagon/murmo`, for amd64 and
-arm64, published for every release: `0.3.0`, `0.3` and `latest`. The compose file runs `0.3` (`MURMO_IMAGE`). To run a
+arm64, published for every release: `0.3.2`, `0.3` and `latest`. The compose file runs `0.3` (`MURMO_IMAGE`). To run a
 build of your own (from `main`, or with changes), build the image in the repository and point `.env` at it:
 
 ```sh

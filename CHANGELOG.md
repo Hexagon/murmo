@@ -9,15 +9,23 @@ its section and puts the section in the release notes.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.3.2 (2026-12-03)
+
+A patch release: browsers fetch the new client after a server upgrade. Nothing changes in the protocol or the
+database.
+
 **For users**
 
 - **The app updates after a server upgrade.** A browser that had opened Murmo before could keep parts of the old
   client after the server was upgraded, also after a reload or reinstalling the app, until its cache was emptied. Such a
-  mix of old and new files can fail in confusing ways; one seen: "Murmo is open somewhere else" at every login. The client's files are now checked against the client build (`ETag`) instead of their file times, which
-  the release archives set to 1970.
+  mix of old and new files can fail in confusing ways; one seen: "Murmo is open somewhere else" at every login. The
+  client's files are now checked against the client build (`ETag`) instead of their file times, which the release
+  archives set to 1970.
 
-**Operators: anything to do?** No. A proxy in front of Murmo must pass `ETag` and `If-None-Match` through, as Caddy
-and nginx do by default.
+**Operators: anything to do?** No. The image tag `…:0.3` gets this release. A proxy in front of Murmo must pass
+`ETag` and `If-None-Match` through, as Caddy and nginx do by default.
 
 ## 0.3.1 (2026-11-26)
 
