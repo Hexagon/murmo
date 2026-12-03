@@ -270,6 +270,43 @@ fn host_key(path: &str) -> std::io::Result<[u8; 32]> {
     }
 }
 
+/// The client's files are checked against the client build (`api::client_build`), not against file times: the
+/// release archives are made reproducibly with every time set to 1970, so `Last-Modified` would never change, and a
+/// browser that cached a file once would be told "not modified" after every upgrade and keep the old client (a mix
+/// of old and new modules). One `ETag` for all files: any change of the client makes the browser fetch them again.
+async fn client_cache(State(app): State<Arc<App>>, mut req: Request, next: Next) -> Response {
+    let Some(build) = api::client_build(&app.cfg.client_dir) else {
+        return next.run(req).await;
+    };
+    let etag = format!("\"{build}\"");
+    let h = req.headers_mut();
+    h.remove(header::IF_MODIFIED_SINCE);
+    h.remove(header::IF_RANGE);
+    let fresh = h
+        .remove(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok().map(str::to_owned))
+        .is_some_and(|v| {
+            v.split(',')
+                .any(|t| t.trim().trim_start_matches("W/") == etag)
+        });
+    let mut res = next.run(req).await;
+    if !res.status().is_success() {
+        return res;
+    }
+    if fresh && res.status() == axum::http::StatusCode::OK {
+        let (parts, _) = res.into_parts();
+        res = Response::from_parts(parts, axum::body::Body::empty());
+        *res.status_mut() = axum::http::StatusCode::NOT_MODIFIED;
+        res.headers_mut().remove(header::CONTENT_LENGTH);
+    }
+    let h = res.headers_mut();
+    h.remove(header::LAST_MODIFIED);
+    if let Ok(v) = HeaderValue::from_str(&etag) {
+        h.insert(header::ETAG, v);
+    }
+    res
+}
+
 /// Security headers on every response (rootcard GETTING_STARTED §2.4).
 async fn security_headers(State(app): State<Arc<App>>, req: Request, next: Next) -> Response {
     let api = req.uri().path().starts_with("/api/")
@@ -381,7 +418,10 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/v1/federation/space", post(federation::post_space))
         .merge(bridge::routes(&app).layer(DefaultBodyLimit::max(api::MAX_BODY)));
     if !app.cfg.client_dir.is_empty() {
-        r = r.fallback_service(ServeDir::new(&app.cfg.client_dir));
+        let files = Router::new()
+            .fallback_service(ServeDir::new(&app.cfg.client_dir))
+            .layer(middleware::from_fn_with_state(app.clone(), client_cache));
+        r = r.fallback_service(files);
     }
     r.layer(middleware::from_fn_with_state(
         app.clone(),
