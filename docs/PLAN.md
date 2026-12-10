@@ -133,22 +133,25 @@ against the code at 0.2. Ordered by priority; within a priority, by area. Each i
       Unix only
 - [x] Facts that disagree with the code: envelope limit is 96 KiB, not 64 (`DESIGN.md:790,1132`); `MURMO_LOG` does not
       exist (`DESIGN.md:916`); T13 window is up to 4 weeks, not 3
-- [ ] API reference (§10) is missing the log and federation routes, `link-decline`, `remote-lookup`/`remote-devices`,
+- [x] API reference (§10) is missing the log and federation routes, `link-decline`, `remote-lookup`/`remote-devices`,
       `ready.remote`, and most `info` fields; README misses the `ws_binary` fuzz target and fmt/clippy in CI;
-      `lib.rs` module docs miss 8 variables; the component diagram lacks federation, file queue and push
+      `lib.rs` module docs miss 8 variables; the component diagram lacks federation, file queue and push. Done, with
+      the bridge routes and `prekey-ok` too
 - [x] English docs use Swedish UI labels: now the English ones ("Security and privacy")
-- [ ] Split §12 table (T18 is now in order)
+- [x] Split §12 table (T18 is now in order): a blank line cut DESIGN §12's table in two; joined
 - [x] **In-app help that disagreed with the code** (de/en/es/sv): the server writes down who wrote to whom as keyed
       hashes (`help.server.2/3`, `page.faq1a`, `compose.foot` said nothing was written down); forward secrecy has a
       window of about four weeks (`page.sec4`); a recovery-card reset logs out every device and the paper key
       (`page.faq4a`, `card.intro`); Microsoft's push service is named (`help.notify.2`, `acct.notifyHint`)
-- [ ] **In-app help still missing:** `help.server.1` and `terms.privacy.1` against §11 (push endpoints, logs of
-      identities from other homes, the outgoing queue for unreachable servers); device limits (8 with the paper key,
-      32 changes per list) with translated `err.too_many_devices` / `err.bad_devices`, and that a new paper key changes
-      the safety code; a help section on disappearing messages (`timer.on` says "after reading", but there are no read
-      receipts); local search (`about.3`, `page.check3` say "No search"); per-conversation retention; files above
-      50 MB (never queued) and the 1 GB limit (`help.files.2`); federation (the part after @ is the Murmo server, an
-      identity on two servers has two separate device lists); a device away for 14 days misses what was sent
+- [x] **In-app help that was missing** (de/en/es/sv): device limits (8 with the paper key, 32 changes per list) with
+      translated `err.too_many_devices` / `err.bad_devices`, and that a new paper key changes the safety code
+      (`help.identity.6`, `dev.hint`); disappearing messages (`help.timer`: the countdown, no read receipts); local
+      search (`help.device.4`; `about.3`, `page.check3` say "No directory"); per-conversation retention
+      (`help.device.5`); files above 50 MB and the 1 GB limit (`help.files.2`); federation (`help.federation`); a device
+      away for 14 days (`help.device.6`)
+- [ ] **In-app help, decision for the maintainer:** `help.server.1` and `terms.privacy.1` against §11 (push endpoints,
+      logs of identities from other homes, the outgoing queue for unreachable servers). Wording proposed in the pull
+      request for the item above
 
 ### P2: robustness and federation details
 
@@ -170,7 +173,10 @@ against the code at 0.2. Ordered by priority; within a priority, by area. Each i
       signed before the server started are refused as `stale`)
 - [x] Federation tests: replay (also across a restart), stale time, wrong `to`/`kind`, a signature by another key,
       block-list variants, a peer that is down, spoofed relay account, mailbox flooding, IDN addresses
-- [ ] Federation tests still missing: open mode (needs public addresses), key rotation of a peer, a slow peer
+- [x] Federation tests still missing: open mode (needs public addresses), key rotation of a peer, a slow peer. Done:
+      a peer with a new key (believed after one fresh look, at most once a minute; the old key no longer works), a
+      peer slower than 10 s (given up, remembered, the server answers others meanwhile), and an open server, which
+      refuses peers on private addresses both ways. Taking a public peer in open mode still needs public addresses
 
 ### P3: polish
 
@@ -345,8 +351,10 @@ L longer.
 - [ ] **Terms and in-app help** (decision for the maintainer): say that on a server with the bridge, what is written
       to a bot is read by the server and the bot's program. Proposed wording in the pull request; until then
       `docs/HOSTING.md` asks operators to tell their users
-- [ ] **Bots marked in the messenger** (`DESIGN.md` §13.6): a flag in the bot's profile, shown with its request and next
-      to the safety code, not only the device label
+- [x] **Bots marked in the messenger** (`DESIGN.md` §13.6): a flag in the bot's profile, shown with its request and next
+      to the safety code, not only the device label. Done by the signed device label `Murmo Bridge` instead of a new
+      flag (`DESIGN.md` §16.2): the same trust, no protocol change; a "Bot" mark by the name, a note in the request and
+      by the safety code
 - [ ] **Federation for bots:** take envelopes from other Murmo servers and write to contacts there (today they are
       deleted, and such recipients are refused)
 - [ ] **Files for bots:** take chunks (and send files) through the relay and the file queue

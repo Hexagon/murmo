@@ -705,6 +705,16 @@ export class Messenger extends EventTarget {
     }
   }
 
+  /**
+   * Whether `account` is a bot (DESIGN.md §16.2): its verified device list holds a device of the bridge. The label is
+   * signed by the account like every entry, so whoever runs the bot's server could leave it out, never add it to
+   * someone else's list. From the cached list when there is one.
+   */
+  async isBot(account) {
+    if (account === this.me.account) return false;
+    return (await this.list(account)).list.present.some(p.isBot);
+  }
+
   async safetyCode(account) {
     const own = await this.ownList(true);
     const other = (await this.list(account, true)).list;

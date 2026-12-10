@@ -54,7 +54,8 @@ const READ_BATCH: i64 = 200;
 const RECEIPT_MAX: usize = 200;
 /// Most contacts a bot keeps: requests from more new accounts are dropped (its state stays small).
 pub const MAX_CONTACTS: usize = 2000;
-/// The bot device's label in its device list (visible to contacts).
+/// The bot device's label in its device list. The web client marks an account with such a device as a bot
+/// (`BOT_LABEL` in protocol.js, DESIGN.md §16.2), so the two must stay equal (`tests/code.test.mjs`).
 pub const DEVICE_LABEL: &str = "Murmo Bridge";
 
 /// Kinds the client knows (`KINDS` in protocol.js); anything else is not a message.

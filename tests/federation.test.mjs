@@ -1,8 +1,9 @@
 // Federation end to end: two real Murmo servers (target/debug/murmo-server) that exchange envelopes, and the real
 // client engine on each. Alice is on server A, Bob on server B; each client talks only to its own server. Covers
-// lookup with `@server`, the request and acceptance, text both ways with receipts, that files are refused for now,
-// that a server outside the federation policy is refused, that envelopes for a server that is down wait and go when
-// it is back, and that nothing stays on either server once delivered.
+// lookup with `@server`, the request and acceptance, text both ways with receipts, files live and queued, that a
+// server outside the federation policy is refused, that envelopes for a server that is down wait and go when it is
+// back, a peer that changes its key, a slow peer, an open server and private addresses, and that nothing stays on
+// either server once delivered.
 //
 //   cargo build && npm test
 
@@ -31,7 +32,14 @@ const D = `http://127.0.0.1:${PORT + 3000}`; // a server with federation turned 
 // sent with, F drops every connection (an unreachable server).
 const E = `http://127.0.0.1:${PORT + 4000}`;
 const F = `http://127.0.0.1:${PORT + 5000}`;
-const asked = { E: 0, F: 0 };
+// Stand-ins on A's list: G is a peer whose key can be changed (as after a new host key), S answers too slowly.
+const G = `http://127.0.0.1:${PORT + 6000}`;
+const S = `http://127.0.0.1:${PORT + 7000}`;
+// An open server (any public https server): the stand-ins and servers here are all on loopback, so none of them.
+const O = `http://127.0.0.1:${PORT + 8000}`;
+const asked = { E: 0, F: 0, G: 0, S: 0 };
+const peerG = { seed: null, key: "", first: null, at: 0 };
+const slow = [];
 const standIns = [
   createServer((req, res) => {
     asked.E++;
@@ -42,12 +50,26 @@ const standIns = [
     asked.F++;
     req.socket.destroy();
   }),
+  createServer((req, res) => {
+    asked.G++;
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ origins: [G], federation: { key: peerG.key } }));
+  }),
+  // Answers after 30 s, long after the 10 s a server waits for another (egress.rs).
+  createServer((req, res) => {
+    asked.S++;
+    slow.push(setTimeout(() => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ origins: [S], federation: { key: "A".repeat(43) } }));
+    }, 30000));
+  }),
 ];
 const dir = mkdtempSync(join(tmpdir(), "murmo-fed-"));
 const apiA = new Api(A);
 const apiB = new Api(B);
 const apiC = new Api(C);
 const apiD = new Api(D);
+const apiO = new Api(O);
 const servers = [];
 const running = [];
 let realms;
@@ -80,20 +102,30 @@ async function up(a) {
 
 before(async () => {
   // Plain http on loopback is only possible with an explicit list of origins (an open server needs public https).
-  start(A, PORT, "a", { MURMO_FEDERATION: `${B},${C},${D}`, MURMO_FEDERATION_BLOCK: C });
+  start(A, PORT, "a", { MURMO_FEDERATION: `${B},${C},${D},${G},${S}`, MURMO_FEDERATION_BLOCK: C });
   // B keeps less in its file queue than A: at most 1 MiB per device.
   start(B, PORT + 1000, "b", { MURMO_FEDERATION: `${A},${E},${F}`, MURMO_FILE_QUEUE_MB: "1" });
   await new Promise((r) => standIns[0].listen(PORT + 4000, "127.0.0.1", r));
   await new Promise((r) => standIns[1].listen(PORT + 5000, "127.0.0.1", r));
+  await new Promise((r) => standIns[2].listen(PORT + 6000, "127.0.0.1", r));
+  await new Promise((r) => standIns[3].listen(PORT + 7000, "127.0.0.1", r));
   start(C, PORT + 2000, "c", { MURMO_FEDERATION: A });
   start(D, PORT + 3000, "d", { MURMO_FEDERATION: "off" });
-  await Promise.all([up(apiA), up(apiB), up(apiC), up(apiD)]);
+  start(O, PORT + 8000, "o", { MURMO_FEDERATION: "open" });
+  await Promise.all([up(apiA), up(apiB), up(apiC), up(apiD), up(apiO)]);
   realms = (await apiA.info()).realms;
+  // A learns G's first key now: it looks again at most once a minute, so the test of a new key comes a minute later.
+  await newKeyG();
+  peerG.first = peerG.seed;
+  assert.equal((await fromG(peerG.first)).status, 200);
+  peerG.at = Date.now();
 });
 
 after(() => {
   for (const m of running) m.stop();
   for (const s of servers) s.kill();
+  for (const t of slow) clearTimeout(t);
+  for (const s of standIns) s.closeAllConnections?.();
   for (const s of standIns) s.close();
 });
 
@@ -328,6 +360,11 @@ async function signedBy(name, from, to, kind, fields) {
   const hostSeed = Uint8Array.from(readFileSync(join(dir, `${name}.key`), "utf8").trim().match(/../g), (x) => parseInt(x, 16));
   const enc = new TextEncoder();
   const seed = await hkdf(hostSeed, enc.encode("murmo"), enc.encode("murmo/federation-key/v1"));
+  return signedWith(seed, from, to, kind, fields);
+}
+
+/** A request signed with the federation key `seed`. */
+async function signedWith(seed, from, to, kind, fields) {
   const nonce = rc.base64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
   const req = { v: 1, kind, from, to, time: Math.floor(Date.now() / 1000), nonce, ...fields };
   const sig = await rc.ed25519Sign(seed, frame("murmo/federation/v1", rc.canonical(req)));
@@ -397,6 +434,90 @@ test("signed requests: the wrong kind or recipient, a stale time and a replay ar
   res = await toA("presence", await signedBy("c", B, A, "presence", { devices: ["c2lnLXRlc3Q"] }));
   assert.equal(res.status, 401);
   assert.equal((await res.json()).error, "bad_signature");
+});
+
+/** A new federation key for the stand-in G, published from now on. */
+async function newKeyG() {
+  let seed;
+  do seed = crypto.getRandomValues(new Uint8Array(32));
+  while (!rc.usableSeed(seed));
+  peerG.seed = seed;
+  peerG.key = rc.base64urlEncode(await rc.ed25519Public(seed));
+}
+
+/** A presence question to A from the stand-in G, signed with `seed`. */
+async function fromG(seed) {
+  return fetch(`${A}/api/v1/federation/presence`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: await signedWith(seed, G, A, "presence", { devices: ["c2lnLXRlc3Q"] }),
+  });
+}
+
+test("a slow peer is given up after 10 seconds and does not hold up the server", async () => {
+  const toA = async () =>
+    fetch(`${A}/api/v1/federation/presence`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: await signedWith(new Uint8Array(32).fill(7), S, A, "presence", { devices: ["c2lnLXRlc3Q"] }),
+    });
+  const t0 = Date.now();
+  const waiting = toA();
+  // While A waits for S, it answers others at once.
+  await new Promise((r) => setTimeout(r, 500));
+  const t1 = Date.now();
+  assert.equal((await fetch(`${A}/api/v1/info`)).status, 200);
+  assert.ok(Date.now() - t1 < 2000, "A answers while it waits for S");
+  const res = await waiting;
+  const took = Date.now() - t0;
+  assert.equal(res.status, 502);
+  assert.equal((await res.json()).error, "server_unreachable");
+  assert.ok(took >= 9000 && took < 20000, `gave up after ${took} ms`);
+  assert.equal(asked.S, 1);
+  // Remembered as unreachable: the next request is answered at once, without asking S again.
+  const t2 = Date.now();
+  assert.equal((await toA()).status, 502);
+  assert.ok(Date.now() - t2 < 2000);
+  assert.equal(asked.S, 1);
+});
+
+test("an open server publishes its key but takes no peer on a private address", async () => {
+  const info = await apiO.info();
+  assert.ok(info.federation?.key);
+  // B is on loopback: an open server neither believes a request from it nor fetches anything from it.
+  const res = await fetch(`${O}/api/v1/federation/presence`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: await signedBy("b", B, O, "presence", { devices: ["c2lnLXRlc3Q"] }),
+  });
+  assert.equal(res.status, 403);
+  assert.equal((await res.json()).error, "federation_refused");
+  // Its users cannot reach one either: the server is refused before it is asked (DESIGN.md §14.4).
+  const carol = await user(apiO, "Carol");
+  await assert.rejects(carol.m.request(`${bobHandle}@127.0.0.1:${PORT + 1000}`), (e) => e.code === "federation_refused");
+});
+
+test("a peer that changes its key is believed after one fresh look, at most once a minute", async () => {
+  assert.equal((await fromG(peerG.first)).status, 200);
+  assert.equal(asked.G, 1, "the key is cached");
+  const wait = peerG.at + 61000 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  // G gets a new key (a new host key, or a restore). A still has the old one, so the first signature by the new key
+  // fails there and A looks again, once.
+  await newKeyG();
+  const second = peerG.seed;
+  assert.equal((await fromG(second)).status, 200);
+  assert.equal(asked.G, 2);
+  // The old key is not kept beside the new one (there are no retired keys yet).
+  let res = await fromG(peerG.first);
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, "bad_signature");
+  // Another new key at once is not looked up: A asked G a moment ago, so it is refused until a minute has passed (a
+  // delivery waits in G's outbox meanwhile). Bad signatures cannot make A ask more often.
+  await newKeyG();
+  res = await fromG(peerG.seed);
+  assert.equal(res.status, 401);
+  assert.equal(asked.G, 2);
 });
 
 test("internationalised server names are used in their ASCII form", () => {

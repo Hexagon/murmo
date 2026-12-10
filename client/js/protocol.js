@@ -395,6 +395,15 @@ const PAPER_BYTES = 20;
 /** Whether a device of a list is a paper key (by its label; a paper key also never publishes a prekey). */
 export const isPaper = (d) => d?.label === PAPER_LABEL;
 
+/**
+ * The label of a bot's device, made by the bridge of its server (`DEVICE_LABEL` in `server/src/bridge/bot.rs`,
+ * DESIGN.md §16.2). The web client never gives a device this label: it names devices by browser and system.
+ */
+export const BOT_LABEL = "Murmo Bridge";
+
+/** Whether a device of a list is a bot's device (by its label, signed in the list like every label). */
+export const isBot = (d) => d?.label === BOT_LABEL;
+
 async function paperChecksum(paper) {
   return rc.base32Encode(await sha256(frame(LABELS.paperCheck, paper))).slice(0, 4);
 }

@@ -41,9 +41,13 @@ entry `app.mesg.localkey` and the IndexedDB databases (`mesg`, `mesg-<account>`)
  ─────────────────                      ─────────────────────                     ───────
  rootcard login (vendored core) ──────► /id/…        rootcard home (rootcard-host) 
  device keys (WebCrypto, IndexedDB)     /api/v1/…    device lists, prekeys, link requests
- encrypted local history                /api/v1/ws   authenticated mailbox + push   ◄──── same
- E2E envelopes ───────────────────────► SQLite: identities, sessions, device lists,
-                                                     prekeys, mailbox (ciphertext + TTL)
+ encrypted local history                /api/v1/ws   authenticated mailbox, file relay ◄── same
+ E2E envelopes, file chunks ──────────►              and file queue (§9, §10.2)
+                                        SQLite: identities, sessions, device lists,
+                                                prekeys, mailbox and file queue (ciphertext + TTL)
+                                        push ─────────► browser push services (empty wake-ups, §10.1)
+                                        /api/v1/federation/… ◄──► other Murmo servers (§14)
+                                        /bridge/…    bots for programs, when turned on (§16)
 ```
 
 The server is one binary. `MURMO_ORIGIN` (for example `https://murmo.example`) is its public origin; the rootcard base
@@ -837,14 +841,25 @@ All bodies are canonical JSON. Errors are `{ "error": "<code>" }`.
 |---|---|---|---|
 | any | `/id/v0/…` | rootcard | rootcard host protocol (HOST_PROTOCOL.md) |
 | GET | `/.well-known/rootcard` | – | host pointer |
-| GET | `/api/v1/info` | – | origin, own home, realms, allowed homes, `build` (changes when the served client changes; an open page then offers a reload), `file_queue` and, when it is on, `file_queue_limits` (§9) |
+| GET | `/api/v1/info` | – | what this server is and takes (fields below) |
 | GET | `/api/v1/lookup?handle=` | – | exact identifier → account and home (no search) |
 | POST | `/api/v1/accounts/{account}/connect` | – | fetch and verify an identity from an allowed home |
 | POST | `/api/v1/challenge` | – | single-use challenge for a rootcard proof |
 | GET | `/api/v1/accounts/{account}/devices` | – | device list and current prekeys |
 | POST | `/api/v1/accounts/{account}/devices` | signatures | append entries `{ entries: [...] }` |
 | POST | `/api/v1/accounts/{account}/link` | rootcard proof | create a link request |
+| GET | `/api/v1/accounts/{account}/log` | – | the identity's rootcard log as this server has it (its own, or the newest it fetched from another home), `{ events }`; 240 a minute per address (§14.2) |
 | GET | `/api/v1/ws` | device challenge | WebSocket: mailbox, push, prekeys |
+| POST | `/api/v1/federation/deliver` | server signature | envelopes from another Murmo server (§14.3) |
+| POST | `/api/v1/federation/relay`, `/presence`, `/space` | server signature | file chunks, presence and room in the file queue for another server's users (§14.6) |
+| any | `/bridge/…` | owner session, bot key | only with `MURMO_BRIDGE=1`: the owners' pages and the bots' API (§16.4) |
+
+`info` fields: `v` (1), `origin` and `origins` (every origin this server answers for), `home` (its rootcard home),
+`realm` and `realms`, `homes` (allowed rootcard homes; `["*"]` for any), `file_queue` and, when it is on,
+`file_queue_limits` `{ file, device, sender, account }` (§9), `relay` `{ peer, store }` (what it takes per minute from
+one account for one of its devices, §14.6), `beta`, `demo`, `version`, `source`, `commit` (when built with one),
+`release` (built from a version tag), `build` (changes when the served client changes; an open page then offers a
+reload), and when they are on: `federation` `{ key }` (§14.3), `push_key` (§10.1), `giphy` `{ key, rating }` (§9.3).
 
 WebSocket frames (JSON):
 
@@ -853,10 +868,12 @@ WebSocket frames (JSON):
 | server → client | `{ t: "challenge", nonce }` |
 | client → server | `{ t: "auth", account, device, sig }` with `sig` over `frame("mesg/ws-auth/v1", canonical({account, device, nonce, origin}))` |
 | client → server | `auth` may carry `caps: ["bin"]`: the connection takes binary relay frames (§10.2) |
-| server → client | `{ t: "ready", relay: { bytes, peer, granted, store, frames, slow_frames, grant, binary, window } }` (the relay budgets below and in §10.2) then queued `{ t: "msg", id, env }` frames |
+| server → client | `{ t: "ready", relay: { bytes, peer, granted, store, remote, frames, slow_frames, grant, binary, window } }` (the relay budgets below and in §10.2; `remote`: bytes a minute per sending device to devices on other servers, §14.6) then queued `{ t: "msg", id, env }` frames |
 | client → server | `{ t: "send", id, to: [{ device, env, server?, ttl?, notify? }] }` → `{ t: "sent", id, failed, queued? }` (§10.3) |
 | client → server | `{ t: "ack", ids: [...] }` (deletes). Sent only for final results: a message handled, or one that can never be (undecryptable, not for this device, a bad signature or an unknown sender device). An envelope whose sender's device list could not be fetched, or whose handling failed locally (a full store), is left in the mailbox and read again on the next connection (at most until it expires) |
-| client → server | `{ t: "prekey", prekey }` |
+| client → server | `{ t: "prekey", prekey }` → `{ t: "prekey-ok", id }` (`id`: the prekey's) |
+| client → server | `{ t: "link-decline", id }`: drops a pending link request (§4.3); no answer |
+| client → server | `{ t: "remote-lookup", … }`, `{ t: "remote-devices", … }` → `{ t: "remote", ref, value }` (§14.2) |
 | client → server | `{ t: "presence", devices, ref }` → `{ t: "presence", online, ref }` |
 | client → server | `{ t: "relay", to, data, ref }` → forwarded as `{ t: "relay", from, account, data }` to connected devices only; `{ t: "relay-missed", devices, text?, ref }` for the rest (`text`: connected devices that take no binary frames, for a binary chunk) |
 | client → server | binary relay frame (§10.2): the same, with the chunk as bytes |
@@ -1071,7 +1088,6 @@ What clients from before emoji, reactions, the shared GIF collection and code fo
 | `gifs` to an own older device | dropped; that device has no collection until it is updated, and then gets only GIFs saved after that. The bytes are pulled with `file-req` (§9.2), so no chunks are pushed to it; a `file-req` for `gif:…` sent to an older device finds no file message and is ignored |
 | `names` to an own older device | dropped; it shows the automatic labels until it is updated, and then only gets the nicknames set after that |
 | `read` to an own older device | dropped; it keeps its own idea of what is unread (only for the open page) until it is updated. An older device sends no `read`, so what is read there stays unread on the newer ones until it is read on one of them |
-
 | a file chunk as a binary frame (§10.2) | not sent to it: an older page does not ask for binary frames in `auth`, so the server lists it in `relay-missed` (`text`), and the sender sends it text frames and offers the file again. A binary chunk queued while it was away stays queued until it expires; such pages last only until the next reload |
 | `relay-grant` | not sent by older devices, so a file they ask for comes on the live budgets as before; an older sender ignores the server's note and paces for the live budgets, which still leaves the transfer within the grant |
 
@@ -1254,7 +1270,7 @@ assistant ──MCP tools──► murmo-bot (Node, long-running) ──HTTPS/We
 - **The end of "end to end" is a third party.** Encryption reaches the bot; the plaintext then goes to the model
   provider. This must be a new row in [THREAT_MODEL.md](THREAT_MODEL.md), and contacts must be able to see it: this is
   the case for deciding that **bots are marked** (for example a flag in the profile or the device entry, shown with
-  the request and next to the safety code).
+  the request and next to the safety code). Decided for the bridge: by its device label (§16.2).
 - **Prompt injection.** Incoming messages are untrusted input to the assistant. The sidecar sends only to accepted
   contacts (the engine already refuses others with `not_accepted`); sending should need the owner's confirmation or an
   allowlist of contacts; message text is passed to the assistant as data, never as instructions.
@@ -1654,6 +1670,12 @@ The bridge is a client of the protocol like the web client, in Rust (`server/src
   characters). `to` is an exact `Name#TAG[@host]` (rate limited as lookups, §10) or an account id this server knows.
   Recipients on other Murmo servers are not reached yet.
 - **Contacts** are at most 2 000 per bot; requests from more new accounts are dropped.
+- **Marked as a bot.** The messenger shows an account as a bot when its verified device list holds a present device
+  labelled `Murmo Bridge` (`isBot` in `protocol.js`, `DEVICE_LABEL` in `bot.rs`): a "Bot" mark by the name in the
+  conversation, a note in its request and next to the safety code. No new field: the label is already in the signed
+  entry, older clients are unaffected, and a flag would add nothing, since the server that makes the bot's device
+  could leave either out. The web client never gives a device that label (it names devices by browser and system), so
+  only a bridge marks an account this way; a bot on someone's own machine (§13.6) is not marked unless it uses the label.
 
 ### 16.3 What a bot keeps, and for how long
 
