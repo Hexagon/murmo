@@ -9,6 +9,12 @@ its section and puts the section in the release notes.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.3.3 (2026-12-10)
+
+A patch release: bots are marked, and the in-app help says more. Nothing changes in the protocol or the database.
+
 **For users**
 
 - **Bots are marked.** A contact that is a bot of a Murmo bridge has a "Bot" mark by its name, and its request and
@@ -26,7 +32,7 @@ its section and puts the section in the release notes.
 - Three more federation tests: a peer that changes its key, a slow peer, and an open server that takes no peer on a
   private address. The API reference in DESIGN.md §10 lists every route, frame and `info` field.
 
-**Operators: anything to do?** No.
+**Operators: anything to do?** No. The image tag `…:0.3` gets this release.
 
 ## 0.3.2 (2026-12-03)
 
