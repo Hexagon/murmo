@@ -721,13 +721,15 @@ function about() {
 /** The sections of the help: a title key and how many points it has (`help.crypto.1`, `help.crypto.2`, …). */
 const HELP = [
   ["help.crypto", 3],
-  ["help.identity", 5],
+  ["help.identity", 6],
   ["help.invite", 3],
   ["help.server", 4],
   ["help.undo", 4],
   ["help.files", 4],
+  ["help.timer", 3],
+  ["help.federation", 3],
   ["help.notify", 3],
-  ["help.device", 3],
+  ["help.device", 6],
   ["help.limits", 3],
 ];
 
@@ -1967,8 +1969,10 @@ function openConversation(account, form = false) {
   threadFrom = null;
   threadView = { stored: [], start: 0 };
   holdThread();
+  const bot = h("span", { class: "badge bot", hidden: true, title: tr("bot.hint"), text: tr("bot.badge") });
+  markBot(c, bot);
   const head = topbar(
-    h("div", { class: "title" }, name, h("span", { class: "tag", text: tag }), homeLabel(c.home) ? h("span", { class: "home", text: ` · ${homeLabel(c.home)}` }) : null, c.retention ? h("span", { class: "home", title: tr("conv.retentionTitle"), text: tr("conv.retention", { time: retentionLabel(c.retention) }) }) : null),
+    h("div", { class: "title" }, name, h("span", { class: "tag", text: tag }), bot, homeLabel(c.home) ? h("span", { class: "home", text: ` · ${homeLabel(c.home)}` }) : null, c.retention ? h("span", { class: "home", title: tr("conv.retentionTitle"), text: tr("conv.retention", { time: retentionLabel(c.retention) }) }) : null),
     c.state === "accepted" ? h("button", { class: "btn ghost small safety-btn", "aria-label": tr("conv.safety"), title: tr("conv.safety"), onclick: () => showSafety(c) }, icon("shield"), h("span", { class: "wide", text: tr("conv.safety") })) : null,
     h("button", { class: "btn ghost small wide files-open", title: tr("files.ofConversation"), onclick: () => openFiles(c.account, c.account) }, icon("folder"), h("span", { text: tr("files.title") })),
     h("button", { class: "icon-btn", "aria-label": tr("conv.more"), onclick: () => showContactMenu(c) }, icon("more")),
@@ -1995,12 +1999,25 @@ function openConversation(account, form = false) {
   renderThread();
 }
 
+/** Show `el` (a mark or a note) once `c` is known to be a bot (DESIGN.md §16.2). */
+function markBot(c, el) {
+  messenger.isBot(c.account).then(
+    (yes) => {
+      if (yes) el.hidden = false;
+    },
+    () => {},
+  );
+}
+
 function requestBox(c) {
+  const bot = h("p", { class: "hint", hidden: true, text: tr("bot.request") });
+  markBot(c, bot);
   return h(
     "div",
     { class: "request-box" },
     h("strong", { text: c.handle }),
     h("span", { text: tr("conv.wantsToWrite") }),
+    bot,
     h("p", { class: "hint", text: tr("conv.untilAccepted") }),
     h(
       "div",
@@ -4181,10 +4198,13 @@ function showGallery(items, start) {
 
 async function showSafety(c) {
   const code = h("div", { class: "code", text: "…" });
+  const bot = h("p", { class: "hint", hidden: true, text: tr("bot.safety") });
+  markBot(c, bot);
   const d = dialog(
     h("h2", { text: tr("conv.safety") }),
     h("p", { text: tr("safety.compare", { handle: c.handle }) }),
     code,
+    bot,
     h("p", { class: "hint", text: tr("safety.changes") }),
     h("div", { class: "actions" }, h("button", { class: "btn", text: tr("common.close"), onclick: () => d.close() })),
   );

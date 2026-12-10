@@ -89,7 +89,7 @@ encoder: edit and reload. `client/vendor/rootcard` is rootcard 0.3.5 from npm, u
 qrcode-generator 2.0.4 from npm, unmodified (version and hashes in its README).
 
 ```
-server/   the Rust server: rootcard home, device lists, WebSocket mailbox, file relay
+server/   the Rust server: rootcard home, device lists, WebSocket mailbox, file relay, federation, bridge
 client/   the web client (js/protocol.js protocol, js/core.js engine, js/app.js interface, js/lang/ texts, bridge/ pages)
 docs/     DESIGN.md (protocol), THREAT_MODEL.md, HOSTING.md, PLAN.md
 tests/    protocol, end-to-end and browser smoke tests
@@ -97,11 +97,14 @@ fuzz/     cargo-fuzz targets
 ```
 
 ```sh
+cargo fmt --all --check && cargo clippy --all-targets -- -D warnings   # style and lints, as in CI
 cargo test                           # server tests
 cargo build && npm ci && npm test    # protocol and end-to-end tests (Node 22+)
 npm run test:ui                      # browser smoke test, see tests/ui-smoke.mjs for setup
-cd fuzz && cargo +nightly fuzz run ws_frame   # fuzzing (also json_body, http_text)
+cd fuzz && cargo +nightly fuzz run ws_frame   # fuzzing (also ws_binary, json_body, http_text, bridge_envelope)
 ```
+
+CI runs all of these, and each fuzz target for a minute.
 
 Contributions are welcome: open an issue or a pull request; how the project works is in
 [CONTRIBUTING.md](CONTRIBUTING.md) (and [AGENTS.md](AGENTS.md) for coding agents). Security issues go through

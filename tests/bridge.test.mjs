@@ -195,6 +195,10 @@ test("the bot writes to someone new: a message request with the text as note", a
   assert.equal(r.body.state, "outgoing");
   await until(() => bob.contacts.get(bot.account)?.state === "incoming");
   assert.equal(bob.contacts.get(bot.account).note, "Hej Bob, jag är en bot.");
+  // The messenger marks it as a bot by its device (DESIGN.md §16.2), and not a person.
+  assert.equal(await bob.isBot(bot.account), true);
+  assert.equal(await bob.isBot(alice.me.account), false);
+  assert.equal(await bob.isBot(bob.me.account), false);
   // Until Bob accepts, the bot can only wait.
   assert.equal((await call("POST", "/messages", key, { to: bob.me.account, text: "Hallå?" })).status, 409);
   await bob.accept(bot.account);

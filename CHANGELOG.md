@@ -11,6 +11,29 @@ its section and puts the section in the release notes.
 
 Nothing yet.
 
+## 0.3.3 (2026-12-10)
+
+A patch release: bots are marked, and the in-app help says more. Nothing changes in the protocol or the database.
+
+**For users**
+
+- **Bots are marked.** A contact that is a bot of a Murmo bridge has a "Bot" mark by its name, and its request and
+  safety code say that a program reads and answers what is written to it. The mark comes from the bot's device, as
+  listed in its signed device list; nothing changes in the protocol.
+- **More in "Security and privacy".** New sections on disappearing messages (when the countdown starts, that there are
+  no read receipts, what it cannot stop) and on other Murmo servers (what the part after @ means, one device list per
+  server). Also: device limits (8 devices with the paper key, 32 changes per list) and that a new paper key changes the
+  safety code, that search runs on the device, "Keep messages", that a device away for 14 days misses what was sent,
+  and that files over 50 MB are never kept by the server (and 1 GB is the limit). "No search" now says "No directory":
+  the app does search, on the device. The errors for too many devices and a full device list are translated.
+
+**For developers**
+
+- Three more federation tests: a peer that changes its key, a slow peer, and an open server that takes no peer on a
+  private address. The API reference in DESIGN.md §10 lists every route, frame and `info` field.
+
+**Operators: anything to do?** No. The image tag `…:0.3` gets this release.
+
 ## 0.3.2 (2026-12-03)
 
 A patch release: browsers fetch the new client after a server upgrade. Nothing changes in the protocol or the

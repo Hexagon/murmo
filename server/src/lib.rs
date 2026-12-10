@@ -15,6 +15,14 @@
 //! | `MURMO_REMOTE_HOMES` | `https://rootcard.org` | other rootcard homes whose identities may log in (comma-separated origins; `*` for any public https host; empty for none) |
 //! | `MURMO_REALMS` | `global` | realms accepted for identities from other homes (comma-separated) |
 //! | `MURMO_TRUST_PROXY` | `0` | reverse proxies whose `X-Forwarded-For` is believed: `0` none, `1` loopback and private networks, or a comma-separated list of addresses and CIDR ranges |
+//! | `MURMO_FILE_QUEUE_MB` | `150` | encrypted file chunks kept per device that is away (`0`: files only go live) |
+//! | `MURMO_FILE_QUEUE_TOTAL_MB` | `2048` | file chunks kept in total |
+//! | `MURMO_FILE_QUEUE_SENDER_MB` | `50` | file chunks one account may queue for one device of another account |
+//! | `MURMO_FILE_QUEUE_ACCOUNT_MB` | `300` | file chunks one account may queue in total |
+//! | `MURMO_RELAY_GRANTED_MB` | `1024` | MiB per minute one device may stream to devices that asked it for a file (`0`: no grants) |
+//! | `MURMO_RELAY_STORE_MB` | `128` | MiB per minute one account may put into the file queue |
+//! | `MURMO_PUSH_HOSTS` | the push services of Chrome, Firefox, Safari, Edge | push-service hosts accepted for notifications (`*.` for subdomains, empty: no push) |
+//! | `MURMO_PUSH_CONTACT` | `MURMO_ORIGIN` | contact sent to push services (`mailto:` or `https:` URL) |
 //! | `MURMO_LIMIT_SCALE` | `1` | multiply every rate limit (tests only) |
 //! | `MURMO_GIPHY_KEY` | empty | GIPHY API key: lets browsers search GIPHY directly for their GIF collection (empty: no search) |
 //! | `MURMO_GIPHY_RATING` | `pg-13` | GIPHY content rating for searches (`g`, `pg`, `pg-13`, `r`) |
