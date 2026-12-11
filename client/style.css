@@ -284,8 +284,8 @@ pre.paperkey { font-size: 16px; text-align: center; letter-spacing: .5px; word-b
 .msg.in + .msg.out, .msg.out + .msg.in { margin-top: 4px; } /* extra breathing room when the sender changes */
 .msg .body, .msg .fn { unicode-bidi: isolate; } /* text from others cannot reorder what is around it */
 .msg.out { align-self: flex-end; background: var(--bubble); padding: 6px 10px 7px; border-radius: 14px 14px 4px 14px; }
-/* messages in a row from one side in the same minute: closer together, and one time, on the last of them */
-.msg.joined { margin-top: -3px; }
+/* a run of messages from one side within a few minutes (RUN_GAP, RUN_SPAN): closer together, and one time, on the last */
+.msg.joined { margin-top: -4px; }
 .msg.in.joined:not(.media) { border-top-left-radius: 4px; }
 .msg.out.joined:not(.media) { border-top-right-radius: 4px; }
 .msg.found { outline: 2px solid transparent; outline-offset: 4px; border-radius: 14px; animation: found 2.5s ease-out; }

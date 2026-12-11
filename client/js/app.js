@@ -2900,6 +2900,9 @@ async function loadOlder() {
 }
 
 let renderSeq = 0;
+/** Messages from one side form a run (closer together, one time) within RUN_GAP of each other and RUN_SPAN in all (s). */
+const RUN_GAP = 2 * 60;
+const RUN_SPAN = 5 * 60;
 async function renderThread() {
   if (!ui.thread || !current) return;
   const seq = ++renderSeq;
@@ -2934,10 +2937,16 @@ async function renderThread() {
   }
   const seen = new Set();
   let lastDay = "";
-  // Said once: the time on the last of a run of messages from one side in the same minute, and the delivered mark on
-  // the newest delivered message of our own (a queued or failed one still says so).
-  const minute = (m) => Math.floor(m.time / 60);
-  const runs = (a, b) => !!a && !!b && a.dir === b.dir && minute(a) === minute(b);
+  // Said once: the time on the last of a run of messages from one side, and the delivered mark on the newest delivered
+  // message of our own (a queued or failed one still says so). A run goes on while each message comes within RUN_GAP
+  // of the one before, for at most RUN_SPAN from its first, on one day.
+  const joined = [];
+  let runStart = 0;
+  for (const [i, m] of shown.entries()) {
+    const prev = shown[i - 1];
+    joined[i] = !!prev && prev.dir === m.dir && m.time - prev.time <= RUN_GAP && m.time - runStart <= RUN_SPAN && i18n.dayKey(prev.time) === i18n.dayKey(m.time);
+    if (!joined[i]) runStart = m.time;
+  }
   const lastOk = shown.findLast((m) => m.dir === "out" && m.delivered && !m.held && m.kind !== "retracted")?.id;
   for (const [i, m] of shown.entries()) {
     // Grouped by the local calendar day; the label is made when the group first shows ("Today" stays so until the
@@ -2953,8 +2962,8 @@ async function renderThread() {
     const sig = messageSig(m);
     let entry = msgNodes.get(m.id);
     if (entry?.sig !== sig) msgNodes.set(m.id, (entry = { sig, node: message(m) }));
-    entry.node.classList.toggle("joined", runs(shown[i - 1], m));
-    entry.node.classList.toggle("same-time", runs(m, shown[i + 1]));
+    entry.node.classList.toggle("joined", joined[i]);
+    entry.node.classList.toggle("same-time", !!joined[i + 1]);
     entry.node.classList.toggle("quiet", m.dir === "out" && m.id !== lastOk);
     seen.add(m.id);
     out.push(entry.node);
