@@ -11,6 +11,25 @@ its section and puts the section in the release notes.
 
 Nothing yet.
 
+## 0.3.4 (2026-12-11)
+
+A patch release: the conversation and the list take less room and say more. Nothing changes in the protocol, the
+server or the database.
+
+**For users**
+
+- **The list shows the last message.** Under each name: the last message on one line, with its time (the time of day
+  today, else the day). Pictures, videos, GIFs and files say what they are; a disappearing message only says that it
+  is one. It is read on the device, from its encrypted store.
+- **Messages in a row share a time.** Messages from one side in the same minute sit closer together, and only the last
+  of them shows the time.
+- **One delivered mark.** The check for "delivered" is shown on the newest delivered message of your own, not on every
+  one. A message that waits or failed still says so.
+- **More room on a phone.** The note under the message field is gone on narrow screens ("Security and privacy" says
+  more), and the buttons in the bar of a conversation have no frame.
+
+**Operators: anything to do?** No. The image tag `…:0.3` gets this release.
+
 ## 0.3.3 (2026-12-10)
 
 A patch release: bots are marked, and the in-app help says more. Nothing changes in the protocol or the database.
