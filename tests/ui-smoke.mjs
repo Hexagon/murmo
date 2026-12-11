@@ -812,6 +812,39 @@ try {
     const keys = await pg.evaluate(() => Object.keys(localStorage).filter((k) => /settings/.test(k)));
     if (keys.length) throw new Error(`settings in localStorage: ${keys}`);
   }
+  // Shared from another app (the manifest's share target): the service worker keeps it on the device and opens the
+  // app; after the login the user chooses a conversation, the text waits in the field, files go once confirmed.
+  {
+    await b.evaluate(async () => {
+      await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+      await navigator.serviceWorker.ready;
+    });
+    await b.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 10000 });
+    const kept = await b.evaluate(async () => {
+      const form = new FormData();
+      form.append("text", "Delat från en annan app");
+      form.append("files", new File([new Uint8Array(2000)], "delad.bin", { type: "application/octet-stream" }));
+      const r = await fetch("share", { method: "POST", body: form });
+      const meta = await (await (await caches.open("murmo-share")).match("share/meta"))?.json();
+      return { url: r.url, text: meta?.text, files: meta?.files?.map((f) => f.name) };
+    });
+    if (!kept.url.endsWith("/?share") || kept.text !== "Delat från en annan app" || kept.files?.join() !== "delad.bin") throw new Error(`share not kept: ${JSON.stringify(kept)}`);
+    await b.goto(new URL("?share", BASE).href, { waitUntil: "networkidle0" });
+    await b.waitForSelector(".auth input[type=password]", { visible: true, timeout: 10000 });
+    await b.type(".auth input[autocomplete=username]", bobHandle);
+    await b.type(".auth input[type=password]", "correct horse battery staple");
+    await b.keyboard.press("Enter");
+    await b.waitForSelector("dialog.share .share-list .conv", { visible: true, timeout: 60000 });
+    if (new URL(b.url()).search) throw new Error(`"?share" left in the address: ${b.url()}`);
+    await b.screenshot({ path: `${shots}/b-12-share.png` });
+    await b.click("dialog.share .share-list .conv");
+    await b.waitForSelector("dialog.confirm .confirm-ok", { visible: true, timeout: 5000 });
+    const field = await b.$eval(".composer textarea", (t) => t.value);
+    if (field !== "Delat från en annan app") throw new Error(`shared text not in the field: ${field}`);
+    await b.click("dialog.confirm .confirm-ok");
+    await b.waitForFunction(() => [...document.querySelectorAll(".msg.out .fn")].some((e) => e.textContent.includes("delad.bin")), { timeout: 20000 });
+    if (await b.evaluate(() => caches.has("murmo-share"))) throw new Error("the share was kept after it was taken");
+  }
   // The installed app's offline screen: with the service worker in place, opening the page without a connection
   // shows the worker's own screen in the app's language, and the app again once the connection is back.
   // (Chrome logs the failed loads while offline; those are not counted as problems.)

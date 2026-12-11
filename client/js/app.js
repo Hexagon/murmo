@@ -464,10 +464,10 @@ function toast(text) {
 }
 
 /**
- * Ask before something that cannot be taken back (deleting a conversation, blocking, removing a device). Resolves
+ * Ask before something that cannot be taken back (deleting a conversation, blocking, removing a device, sending). Resolves
  * `true` only when `ok` was chosen; Cancel, Esc and the backdrop leave everything as it was. Cancel has the focus.
  */
-function confirmDialog(title, text, ok) {
+function confirmDialog(title, text, ok, kind = "danger") {
   return new Promise((resolve) => {
     let yes = false;
     const d = dialog(
@@ -477,7 +477,7 @@ function confirmDialog(title, text, ok) {
         "div",
         { class: "actions" },
         h("button", { class: "btn", text: tr("common.cancel"), onclick: () => d.close() }),
-        h("button", { class: "btn danger confirm-ok", text: ok, onclick: () => { yes = true; d.close(); } }),
+        h("button", { class: `btn ${kind} confirm-ok`, text: ok, onclick: () => { yes = true; d.close(); } }),
       ),
     );
     d.classList.add("confirm");
@@ -1427,6 +1427,64 @@ async function enter({ store, account, handle, home }) {
   await refreshGifHashes().catch(() => {});
   renderShell();
   askNotifications();
+  offerShare().catch(() => {});
+}
+
+// ── shared from another app (manifest share_target, DESIGN.md §6.12) ───────────────────────────────────────────
+//
+// The service worker keeps what was shared in its own cache and opens the app with "?share". Here the user chooses a
+// conversation: text goes into the message field, files are sent once the user says so. Kept at most SHARE_TTL.
+
+const SHARE = "murmo-share";
+const SHARE_TTL = 60 * 60 * 1000;
+
+async function dropShare() {
+  await caches.delete(SHARE).catch(() => {});
+}
+
+/** Offer what another app shared, if anything waits (also after a login: the cache outlives the page). */
+async function offerShare() {
+  if (new URLSearchParams(location.search).has("share")) history.replaceState(history.state, "", location.pathname + location.hash);
+  if (!globalThis.caches || !(await caches.has(SHARE))) return;
+  const cache = await caches.open(SHARE);
+  const meta = await (await cache.match("share/meta"))?.json().catch(() => null);
+  if (!meta || !(Date.now() - meta.time < SHARE_TTL) || !messenger) return dropShare();
+  const text = [meta.title && meta.title !== meta.text && !meta.url ? meta.title : "", meta.text, meta.url && !meta.text?.includes(meta.url) ? meta.url : ""]
+    .filter(Boolean).join("\n").trim();
+  const files = [];
+  for (const f of meta.files ?? []) {
+    const blob = await (await cache.match(f.key))?.blob();
+    if (blob) files.push(new File([blob], f.name, { type: f.type }));
+  }
+  if (!text && !files.length) return dropShare();
+  const convs = messenger.contactList().filter((c) => c.state === "accepted").sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0));
+  const filesLabel = files.length ? tn("share.files", files.length) : "";
+  const what = !files.length ? tr("share.text") : text ? tr("share.both", { files: filesLabel }) : filesLabel;
+  let chosen = null;
+  const d = dialog(
+    h("h2", { text: tr("share.title") }),
+    h("p", { class: "hint", text: convs.length ? tr("share.hint", { what }) : tr("share.none") }),
+    convs.length
+      ? h("div", { class: "share-list" }, convs.map((c) => {
+          const [name, tag] = splitHandle(c.handle);
+          return h("button", { type: "button", class: "conv", onclick: () => { chosen = c; d.close(); } },
+            h("span", { class: "avatar small", text: name.slice(0, 1).toUpperCase() }),
+            h("span", { class: "name" }, name, h("span", { class: "tag", text: tag })));
+        }))
+      : null,
+    h("div", { class: "actions" }, h("button", { class: "btn", text: tr("common.cancel"), onclick: () => d.close() })),
+  );
+  d.classList.add("share");
+  await new Promise((resolve) => d.addEventListener("close", resolve));
+  await dropShare();
+  if (!chosen) return;
+  openConversation(chosen.account);
+  const compose = ui.compose;
+  if (!compose || compose.account !== chosen.account) return;
+  if (text) compose.setText(text);
+  if (files.length && (await confirmDialog(tr("share.sendTitle"), tr("share.send", { what: filesLabel, name: splitHandle(chosen.handle)[0] }), tr("compose.send"), "primary"))) {
+    await compose.sendFiles(files);
+  }
 }
 
 /** "Murmo is open in another tab": not closed, only left by using Murmo here (a reload) or closing the tab. */
@@ -2362,6 +2420,8 @@ function composer(c) {
   });
   send.addEventListener("click", submit);
   file.addEventListener("change", () => { sendFiles([...file.files]); file.value = ""; });
+  // For something shared from another app (offerShare): the text waits in the field, files go when the user says so.
+  ui.compose = { account: c.account, sendFiles, setText: (text) => { ta.value = text; grow(); ta.focus(); } };
 
   // One panel above the composer at a time: the emoji or the user's GIFs.
   const panel = h("div", { class: "picker hidden", role: "region", "aria-label": tr("compose.panel") });

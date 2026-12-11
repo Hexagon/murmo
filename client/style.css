@@ -242,6 +242,8 @@ pre.paperkey { font-size: 16px; text-align: center; letter-spacing: .5px; word-b
 .conv .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conv .tag { color: var(--faint); }
 .conv.is-unread .snippet { color: var(--text); }
+/* "Share with…": the conversations to choose from, for something shared from another app */
+.share-list { display: flex; flex-direction: column; gap: 2px; max-height: min(50dvh, 420px); overflow-y: auto; margin: 4px 0 0; padding: 3px; }
 .unread { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
 .empty { padding: 4px 10px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .empty p { margin: 0; }
