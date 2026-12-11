@@ -11,6 +11,17 @@ its section and puts the section in the release notes.
 
 Nothing yet.
 
+## 0.3.5 (2026-12-11)
+
+A patch release: a fix for the list on a phone. Nothing changes in the protocol, the server or the database.
+
+**For users**
+
+- **The list fits the screen again.** Since 0.3.4, a long last message could make the list on a phone wider than the
+  screen, so the buttons at the top and the menu at the bottom were out of sight.
+
+**Operators: anything to do?** No. The image tag `…:0.3` gets this release.
+
 ## 0.3.4 (2026-12-11)
 
 A patch release: the conversation and the list take less room and say more. Nothing changes in the protocol, the
