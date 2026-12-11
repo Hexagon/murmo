@@ -212,8 +212,8 @@ pre.paperkey { font-size: 16px; text-align: center; letter-spacing: .5px; word-b
 
 /* ── the app's layout: sidebar, main column, top bar ──────────────────────────────────────────────────────────── */
 
-.shell { display: grid; grid-template-columns: 300px 1fr; height: 100%; }
-.sidebar { background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: 100%; }
+.sidebar { background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .side-top { padding: 12px 12px 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 /* The buttons keep their size; where the logo, its marks and up to four buttons do not fit (300 px on a desktop), the
    marks wrap under the name instead of pushing the buttons over the main column. */
@@ -680,7 +680,7 @@ dialog.viewer.gallery:not([open]) { display: none; }
 
 /* The list of conversations is the start page; an open conversation covers it. */
 @media (max-width: 760px) {
-  .shell { grid-template-columns: 1fr; }
+  .shell { grid-template-columns: minmax(0, 1fr); } /* not wider than the screen, whatever a line in the list holds */
   .sidebar { border-right: 0; }
   .shell:not(.chat) .main, .shell.chat .sidebar { display: none; }
   .icon-btn.back-btn { display: grid; }
