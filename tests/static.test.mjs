@@ -76,3 +76,13 @@ test("the same build is 'not modified', a new one is fetched again", async () =>
   assert.equal((await fetch(`${ORIGIN}/js/app.js`, { headers: { "If-None-Match": '"0.0.0-0000000000000000"' } })).status, 200);
   assert.equal((await fetch(`${ORIGIN}/missing.js`, { headers: { "If-None-Match": etag } })).status, 404);
 });
+
+test("a share without the service worker opens the app, and its body is not kept", async () => {
+  const form = new FormData();
+  form.append("text", "hello");
+  form.append("files", new Blob(["x".repeat(1000)], { type: "text/plain" }), "a.txt");
+  const r = await fetch(`${ORIGIN}/share`, { method: "POST", body: form, redirect: "manual" });
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/");
+  assert.equal((await fetch(`${ORIGIN}/share`)).status, 405);
+});

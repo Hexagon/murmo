@@ -62,7 +62,7 @@ use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Request, St
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, header};
 use axum::middleware::{self, Next};
-use axum::response::Response;
+use axum::response::{Redirect, Response};
 use axum::routing::{any, get, post};
 use rootcard::encoding::{hex_decode, hex_encode};
 use rootcard_host::store::{MemoryChallengeStore, MemorySessionStore};
@@ -389,6 +389,25 @@ async fn security_headers(State(app): State<Arc<App>>, req: Request, next: Next)
     res
 }
 
+/// How much of a share is read (and dropped) when the service worker did not take it.
+const SHARE_DRAIN: usize = 64 * 1024 * 1024;
+
+/// The installed app's share target (client/manifest.webmanifest) is taken by its service worker. Should the worker
+/// not be there, the post comes here and the app is opened without it. The body is read and dropped, never kept, so
+/// that the browser gets an answer instead of a closed connection.
+async fn share_fallback(req: Request) -> Redirect {
+    use futures_util::StreamExt;
+    let mut body = req.into_body().into_data_stream();
+    let mut read = 0usize;
+    while let Some(Ok(chunk)) = body.next().await {
+        read += chunk.len();
+        if read > SHARE_DRAIN {
+            break;
+        }
+    }
+    Redirect::to("/")
+}
+
 /// Build the router (also used by tests).
 pub fn router(app: Arc<App>) -> Router {
     let mut r = Router::new()
@@ -430,6 +449,7 @@ pub fn router(app: Arc<App>) -> Router {
             .fallback_service(ServeDir::new(&app.cfg.client_dir))
             .layer(middleware::from_fn_with_state(app.clone(), client_cache));
         r = r.fallback_service(files);
+        r = r.route("/share", post(share_fallback));
     }
     r.layer(middleware::from_fn_with_state(
         app.clone(),

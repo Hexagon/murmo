@@ -537,6 +537,21 @@ notification shown there once nothing else waits.
   declined conversation forgets its list.
 - Contacts stored before this have no list: nothing in them is unread until something new arrives.
 
+### 6.12 Shared from another app
+
+The installed app is a share target (`share_target` in `client/manifest.webmanifest`), so it is offered in the system's
+share sheet where the browser supports that (Chrome on Android; not iOS). Text, a link and files can be shared.
+
+- **Kept on the device.** The share is a `POST /share` (multipart) that the service worker takes (`client/sw.js`): it
+  keeps the text and the files in a cache of its own (`murmo-share`), in place of anything shared before, and opens the
+  app with `?share`. Nothing is sent to the server. The cache is not encrypted (the files came from another app on the
+  same device) and is deleted when the user has chosen a conversation or cancelled, or found older than an hour.
+- **Chosen by the user.** After the login (or at once, on a remembered device) the app asks which conversation it is
+  for, among the accepted ones. The text is put in the message field; files are sent, as ordinary files (§9), once the
+  user confirms. Nothing goes without the user.
+- **Without the worker** (a browser that did not install it), the post reaches the server, which reads the body (up to
+  64 MiB) and drops it, and redirects to the app (§10). The share is lost then; the server keeps nothing of it.
+
 ## 7. Multi-device history
 
 - Every message is also encrypted to the sender's own other devices, with `kind` unchanged and `to` set to that
@@ -853,6 +868,7 @@ All bodies are canonical JSON. Errors are `{ "error": "<code>" }`.
 | POST | `/api/v1/federation/deliver` | server signature | envelopes from another Murmo server (§14.3) |
 | POST | `/api/v1/federation/relay`, `/presence`, `/space` | server signature | file chunks, presence and room in the file queue for another server's users (§14.6) |
 | any | `/bridge/…` | owner session, bot key | only with `MURMO_BRIDGE=1`: the owners' pages and the bots' API (§16.4) |
+| POST | `/share` | – | the installed app's share target when its service worker did not take it: the body is read (up to 64 MiB) and dropped, and the answer is a redirect to `/` (§6.12) |
 
 `info` fields: `v` (1), `origin` and `origins` (every origin this server answers for), `home` (its rootcard home),
 `realm` and `realms`, `homes` (allowed rootcard homes; `["*"]` for any), `file_queue` and, when it is on,
