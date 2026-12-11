@@ -241,6 +241,7 @@ pre.paperkey { font-size: 16px; text-align: center; letter-spacing: .5px; word-b
 .conv.on { background: var(--bubble); }
 .conv .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conv .tag { color: var(--faint); }
+.conv.is-unread .snippet { color: var(--text); }
 .unread { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
 .empty { padding: 4px 10px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .empty p { margin: 0; }
@@ -281,6 +282,10 @@ pre.paperkey { font-size: 16px; text-align: center; letter-spacing: .5px; word-b
 .msg.in + .msg.out, .msg.out + .msg.in { margin-top: 4px; } /* extra breathing room when the sender changes */
 .msg .body, .msg .fn { unicode-bidi: isolate; } /* text from others cannot reorder what is around it */
 .msg.out { align-self: flex-end; background: var(--bubble); padding: 6px 10px 7px; border-radius: 14px 14px 4px 14px; }
+/* messages in a row from one side in the same minute: closer together, and one time, on the last of them */
+.msg.joined { margin-top: -3px; }
+.msg.in.joined:not(.media) { border-top-left-radius: 4px; }
+.msg.out.joined:not(.media) { border-top-right-radius: 4px; }
 .msg.found { outline: 2px solid transparent; outline-offset: 4px; border-radius: 14px; animation: found 2.5s ease-out; }
 @keyframes found { 0%, 40% { outline-color: var(--accent); } 100% { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .msg.found { animation: none; outline-color: var(--accent); } }
@@ -299,6 +304,8 @@ pre.paperkey { font-size: 16px; text-align: center; letter-spacing: .5px; word-b
 .msg .meta .sending { color: var(--muted); }
 .msg .meta .delivery { display: inline-flex; vertical-align: -3px; margin-left: 4px; color: var(--muted); }
 .msg .meta .delivery.ok { color: var(--ok); }
+/* said once: the time on the last message of a run, "delivered" on the newest delivered message (kept for screen readers) */
+.msg.same-time .meta time, .msg.quiet .meta .delivery.ok { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .msg .meta .edited { color: var(--faint); }
 
 /* code (§6.10): inline code in the line, blocks on their own with a label and a copy button; code scrolls sideways */
@@ -678,6 +685,7 @@ dialog.viewer.gallery:not([open]) { display: none; }
   .shell:not(.chat) .main, .shell.chat .sidebar { display: none; }
   .icon-btn.back-btn { display: grid; }
   .topbar { padding: 10px 12px; }
+  .topbar .icon-btn { border-color: transparent; }
   .topbar .wide { display: none; }
   .conv { padding: 12px 10px; font-size: 16px; }
   .avatar.small { width: 36px; height: 36px; font-size: 15px; }
@@ -697,9 +705,10 @@ dialog.viewer.gallery:not([open]) { display: none; }
   .fv-stage { grid-column: 1; }
 }
 
-/* The panel above the composer gets the room the note under it would take. */
+/* The note under the composer goes on a phone (the help says more), and its room is the thread's. */
 @media (max-width: 640px) {
-  .composer-wrap:has(.picker:not(.hidden)) .foot-note { display: none; }
+  .foot-note { display: none; }
+  .composer-wrap { padding-bottom: 10px; }
   .composer-wrap:has(.picker:not(.hidden)) { padding-bottom: 8px; }
   .picker { padding: 8px; gap: 6px; max-height: min(60dvh + 60px, calc(100dvh - 180px)); min-height: min(220px, calc(100dvh - 180px)); }
   .gif-tabs button { padding: 5px 8px; font-size: 13px; }

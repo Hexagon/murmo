@@ -1380,6 +1380,7 @@ async function enter({ store, account, handle, home }) {
   messenger.addEventListener("contacts", () => { renderSidebar(); refreshConversation(); if (filesView) scheduleFiles(); });
   messenger.addEventListener("messages", (e) => {
     searchCache.delete(e.detail.conv);
+    refreshPreview(e.detail.conv);
     if (e.detail.conv === current) renderThread();
     if (filesView) scheduleFiles();
     renderSidebar();
@@ -1684,17 +1685,88 @@ function renderShell() {
   applyInvite();
 }
 
+// ── the last message of each conversation, under its name in the list ──────────────────────────────────────────
+//
+// Read from the encrypted store on this device, once per conversation and again when its messages change.
+
+/** messenger → (conversation → `{ sig, m }`, its last message shown, `m` undefined when there is none). */
+const previews = new WeakMap();
+const previewWaiting = new Set();
+let previewTimer = 0;
+
+function previewsOf() {
+  let map = previews.get(messenger);
+  if (!map) previews.set(messenger, (map = new Map()));
+  return map;
+}
+
+/** Read the last message of a conversation again, soon (several changes at once are read once). */
+function refreshPreview(conv) {
+  previewWaiting.add(conv);
+  previewTimer ||= setTimeout(loadPreviews, 50);
+}
+
+async function loadPreviews() {
+  previewTimer = 0;
+  const msgr = messenger;
+  if (!msgr) return;
+  const map = previewsOf();
+  const convs = [...previewWaiting];
+  previewWaiting.clear();
+  let changed = false;
+  for (const conv of convs) {
+    const m = (await msgr.messages(conv).catch(() => [])).at(-1);
+    if (msgr !== messenger) return;
+    const sig = m ? JSON.stringify([m.id, m.kind, m.text ?? null, m.time, m.file?.name ?? null]) : "";
+    if (map.get(conv)?.sig === sig) continue;
+    map.set(conv, { sig, m });
+    changed = true;
+  }
+  if (changed) renderSidebar();
+}
+
+/** What the list says of a message: its text on one line; for a file, picture or disappearing message what it is. */
+function previewText(m) {
+  if (m.kind === "retracted") return m.dir === "out" ? tr("side.prevYouRemoved") : tr("msg.theyRemoved", { name: personName(m.conv) });
+  if (m.kind === "ephemeral") return tr("side.prevEphemeral");
+  const f = m.file;
+  if (f) {
+    if (f.mime === "image/gif") return tr("side.prevGif");
+    if (p.IMAGE_TYPES.includes(f.mime)) return tr("side.prevPicture");
+    if (p.VIDEO_TYPES.includes(f.mime)) return tr("side.prevVideo");
+    return tr("side.prevFile", { name: f.name ?? "" });
+  }
+  return (m.text ?? "").slice(0, 300).replace(/\s+/g, " ").trim();
+}
+
+/** A time in the list: the time of day for today, else the day. */
+function listTime(t) {
+  return h("time", { datetime: i18n.iso(t), title: i18n.dateTime(t), text: i18n.daysAgo(t) === 0 ? clock(t) : dayLabel(t) });
+}
+
 /** A conversation in the sidebar. */
 function convItem(c) {
   const [name, tag] = splitHandle(c.handle);
+  const map = previewsOf();
+  if (!map.has(c.account)) refreshPreview(c.account);
+  const last = map.get(c.account)?.m;
+  const unread = c.state === "accepted" && messenger.isUnread(c.account);
+  const title = h("span", { class: "name" }, name, h("span", { class: "tag", text: tag }));
   return h(
     "button",
-    { class: `conv${c.account === current ? " on" : ""}`, onclick: () => openConversation(c.account) },
+    { class: `conv${c.account === current ? " on" : ""}${unread ? " is-unread" : ""}`, onclick: () => openConversation(c.account) },
     h("span", { class: "avatar small", text: name.slice(0, 1).toUpperCase() }),
-    h("span", { class: "name" }, name, h("span", { class: "tag", text: tag })),
+    last
+      ? h(
+          "span",
+          { class: "hit-body" },
+          h("span", { class: "hit-top" }, title, listTime(last.time)),
+          h("span", { class: "snippet", dir: "auto" }, last.dir === "out" && last.kind !== "retracted" ? h("span", { class: "you", text: tr("search.you") }) : null, previewText(last)),
+        )
+      : title,
     c.state === "incoming" ? h("span", { class: "badge", text: tr("side.badgeNew") }) : null,
     c.state === "outgoing" ? h("span", { class: "badge muted", text: tr("side.badgeWaiting") }) : null,
-    c.state === "accepted" && messenger.isUnread(c.account) ? h("span", { class: "unread", "aria-label": tr("side.unread") }) : null,
+    unread ? h("span", { class: "unread", "aria-label": tr("side.unread") }) : null,
     c.fork ? h("span", { class: "badge", text: "!" }) : null,
   );
 }
@@ -2802,7 +2874,12 @@ async function renderThread() {
   }
   const seen = new Set();
   let lastDay = "";
-  for (const m of shown) {
+  // Said once: the time on the last of a run of messages from one side in the same minute, and the delivered mark on
+  // the newest delivered message of our own (a queued or failed one still says so).
+  const minute = (m) => Math.floor(m.time / 60);
+  const runs = (a, b) => !!a && !!b && a.dir === b.dir && minute(a) === minute(b);
+  const lastOk = shown.findLast((m) => m.dir === "out" && m.delivered && !m.held && m.kind !== "retracted")?.id;
+  for (const [i, m] of shown.entries()) {
     // Grouped by the local calendar day; the label is made when the group first shows ("Today" stays so until the
     // conversation is opened again).
     const d = i18n.dayKey(m.time);
@@ -2816,6 +2893,9 @@ async function renderThread() {
     const sig = messageSig(m);
     let entry = msgNodes.get(m.id);
     if (entry?.sig !== sig) msgNodes.set(m.id, (entry = { sig, node: message(m) }));
+    entry.node.classList.toggle("joined", runs(shown[i - 1], m));
+    entry.node.classList.toggle("same-time", runs(m, shown[i + 1]));
+    entry.node.classList.toggle("quiet", m.dir === "out" && m.id !== lastOk);
     seen.add(m.id);
     out.push(entry.node);
   }
