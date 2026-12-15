@@ -11,6 +11,17 @@ its section and puts the section in the release notes.
 
 Nothing yet.
 
+## 0.3.6 (2026-12-15)
+
+A patch release: runs of messages hold together better. Nothing changes in the protocol, the server or the database.
+
+**For users**
+
+- **Runs of messages hold together better.** Messages from one side now share one time while each comes within two
+  minutes of the one before, for up to five minutes (it was: the same minute), and sit a little closer.
+
+**Operators: anything to do?** No. The image tag `…:0.3` gets this release.
+
 ## 0.3.5 (2026-12-11)
 
 A patch release: share to Murmo from other apps, and a fix for the list on a phone. Nothing changes in the protocol or
@@ -22,8 +33,6 @@ the database.
   Text, links and files can be shared: Murmo asks which conversation they are for, puts the text in the message field,
   and sends files once you confirm. What is shared stays on the device until then, at most an hour. An app installed
   before this may need to be opened once, or installed again, before it shows up in the share sheet.
-- **Runs of messages hold together better.** Messages from one side now share one time while each comes within two
-  minutes of the one before, for up to five minutes (it was: the same minute), and sit a little closer.
 - **The list fits the screen again.** Since 0.3.4, a long last message could make the list on a phone wider than the
   screen, so the buttons at the top and the menu at the bottom were out of sight.
 
