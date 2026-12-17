@@ -9,7 +9,13 @@ its section and puts the section in the release notes.
 
 ## Unreleased
 
-Nothing yet.
+### For users
+
+- A lighter, tighter look: the icon buttons in the bars and the composer have no frame, only a soft background on
+  hover. On a phone the top bar is lower with a line under it, and the thread and the composer use more of the
+  screen's width. File labels such as WEBM stay on one line.
+
+**Operators: anything to do?** No.
 
 ## 0.3.6 (2026-12-15)
 
