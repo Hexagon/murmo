@@ -19,7 +19,6 @@ export default {
   "err.too_large": "Filen är för stor (högst 1 GB).",
   "err.storage_full": "Det finns inte plats för filen på den här enheten.",
   "err.no_file": "Filen finns inte längre på den här enheten.",
-  "err.download_failed": "Nedladdningen startade inte. Försök igen, eller spara filen i en annan webbläsare.",
   "err.offline": "Ingen anslutning till servern just nu. Försök igen om en stund.",
   "err.disconnected": "Anslutningen bröts. Försök igen.",
   "err.timeout": "Servern svarade inte. Försök igen.",

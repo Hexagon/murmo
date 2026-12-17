@@ -875,7 +875,7 @@ is never in memory whole:
   browser's downloads stops the page from reading further. The page registers the worker for this if it has not
   already (it is the same worker that gives notifications and the offline screen, §10.1).
 - Where neither works (no worker, or it never asks for a part within 30 seconds, `DOWNLOAD_START`), the file is
-  put together as a `Blob` as before, or the user is told that the download did not start.
+  put together as a `Blob` and saved as before.
 
 The decrypted parts pass through the worker, which runs in the page's origin like the page itself; they reach the
 browser's downloads as they would from a `Blob`.

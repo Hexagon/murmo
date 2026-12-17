@@ -19,7 +19,6 @@ export default {
   "err.too_large": "The file is too large (at most 1 GB).",
   "err.storage_full": "There is no room for the file on this device.",
   "err.no_file": "The file is no longer on this device.",
-  "err.download_failed": "The download did not start. Try again, or save the file in another browser.",
   "err.offline": "No connection to the server right now. Try again in a moment.",
   "err.disconnected": "The connection was lost. Try again.",
   "err.timeout": "The server did not answer. Try again.",

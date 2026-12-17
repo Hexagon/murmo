@@ -1102,13 +1102,8 @@ async function saveFile(f, btn) {
       }
       await messenger.writeFile(f.f, await handle.createWritable(), progress);
       toast(tr("msg.saved", { name: f.name }));
-    } else if (f.size > p.MAX_INLINE && (await downloadWorker())) {
-      try {
-        await messenger.writeFile(f.f, streamedDownload(f), progress);
-      } catch (x) {
-        if (x?.name === "AbortError") return; // cancelled in the browser's downloads
-        throw x;
-      }
+    } else if (f.size > p.MAX_INLINE && (await downloadWorker()) && (await streamed(f, progress))) {
+      // saved through the service worker
     } else {
       const b = await messenger.fileBlob(f.f, "application/octet-stream");
       if (!b) throw new ApiError(404, "no_file");
@@ -1120,6 +1115,21 @@ async function saveFile(f, btn) {
     btn.textContent = label;
     btn.disabled = false;
   }
+}
+
+/**
+ * Save `f` through the service worker (DESIGN.md §9.5). True when it was saved or the user cancelled it in the
+ * browser's downloads; false when the worker never asked for a part, so that the caller saves it as a Blob instead.
+ */
+async function streamed(f, progress) {
+  try {
+    await messenger.writeFile(f.f, streamedDownload(f), progress);
+  } catch (x) {
+    if (x?.name === "AbortError") return true; // cancelled in the browser's downloads
+    if (x?.code === "download_failed") return false;
+    throw x;
+  }
+  return true;
 }
 
 function download(name, blob) {
