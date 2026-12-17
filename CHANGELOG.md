@@ -18,6 +18,9 @@ its section and puts the section in the release notes.
 - **A file that was cut off goes on where it stopped.** When a transfer breaks off (a lost connection, a reload, the
   app closed), the device that asks for the file again says which parts it has, and only the rest is sent. Devices
   with an older version still send the whole file.
+- A lighter, tighter look: the icon buttons in the bars and the composer have no frame, only a soft background on
+  hover. On a phone the top bar is lower with a line under it, and the thread and the composer use more of the
+  screen's width. File labels such as WEBM stay on one line.
 - **An old share is deleted when the app opens.** Something shared from another app and not sent within an hour was
   kept until the next login, and then offered to whoever logged in. It is now deleted when the app is next opened,
   logged in or not.
