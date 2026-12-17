@@ -697,8 +697,19 @@ dialog.viewer.gallery:not([open]) { display: none; }
   .composer { border-radius: 18px; padding: 6px 6px 4px 12px; }
   .welcome { padding: 8px 10px 16px; }
   .welcome .card:not(.mine, .offer) { padding: 16px; }
+  /* While the composer is empty and not being typed in, it is one row (tools, the field, send), so the thread has the
+     room. Typing in it (the keyboard is up then) gives the text the whole width again. Buttons do not take the focus
+     from the field, so a tap on one never moves it. */
+  .composer:not(:has(textarea:focus)):has(textarea:placeholder-shown) { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 6px; }
+  .composer:not(:has(textarea:focus)):has(textarea:placeholder-shown) .row { display: contents; }
+  .composer:not(:has(textarea:focus)):has(textarea:placeholder-shown) .row .grow { display: none; }
+  .composer:not(:has(textarea:focus)):has(textarea:placeholder-shown) textarea {
+    order: 1; flex: 1; min-width: 0; height: auto !important; padding: 6px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .composer:not(:has(textarea:focus)):has(textarea:placeholder-shown) .send { order: 2; }
+  .composer:not(:has(textarea:focus)):has(textarea:placeholder-shown) textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .topbar .wide { display: none; }
-  .conv { padding: 12px 10px; font-size: 16px; }
+  .conv { padding: 10px; font-size: 16px; }
   .avatar.small { width: 36px; height: 36px; font-size: 15px; }
   .input, .composer textarea { font-size: 16px; } /* no zoom on focus in iOS */
   .timer-menu { right: 0; left: 0; }

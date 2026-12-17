@@ -21,6 +21,8 @@ its section and puts the section in the release notes.
 - **An old share is deleted when the app opens.** Something shared from another app and not sent within an hour was
   kept until the next login, and then offered to whoever logged in. It is now deleted when the app is next opened,
   logged in or not.
+- On a phone, the composer is one row while it is empty and not being typed in, so the thread gets more room;
+  it opens to full width when you start typing. Conversations in the list sit a little closer together.
 
 **For operators**
 
