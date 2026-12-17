@@ -296,7 +296,11 @@ export class Messenger extends EventTarget {
     this.freed = new Set((await this.store.secret("freedFiles")) ?? []);
     for (const t of (await this.store.secret("timed")) ?? []) this.timed.set(t.id, { conv: t.conv, at: t.at });
     await this.sweepTimed(); // the app may have been closed in the middle of a countdown
-    this.store.sweepParts(Date.now() - 3600_000).catch(() => {}); // left by a transfer that was interrupted
+    // Left by a transfer that was interrupted; the parts of files this device still waits for stay, so that it asks
+    // only for the rest (DESIGN.md §9, step 7).
+    Promise.all(this.wantedFiles.map((w) => this.store.fileTag(w.f)))
+      .then((keep) => this.store.sweepParts(Date.now() - 3600_000, new Set(keep)))
+      .catch(() => {});
     this.ws = new Socket(this.api.wsUrl(), async (nonce) => ({
       account: this.me.account,
       device: this.me.device,
@@ -1602,7 +1606,7 @@ export class Messenger extends EventTarget {
    * could not give them to. `ttl`: how long the server may keep queued chunks (seconds; 0: its own limit). `stored`:
    * the devices that are away and get the chunks through the file queue (paced against its own budget).
    */
-  async streamFile(meta, read, devices, store = false, progress = null, ttl = 0, stored = []) {
+  async streamFile(meta, read, devices, store = false, progress = null, ttl = 0, stored = [], skip = null) {
     const key = p.unb64(meta.key);
     const ref = p.b64(p.random(8)); // 8 bytes: it goes into binary frames as it is
     const missed = new Set();
@@ -1615,15 +1619,18 @@ export class Messenger extends EventTarget {
       return p.sealChunk(key, meta.f, i, meta.n, part);
     };
     try {
+      // The parts to send: all, or those the asking device does not have (`skip`, from its file-req).
+      const todo = [];
+      for (let i = 0; i < meta.n; i++) if (!skip?.(i)) todo.push(i);
       // The next chunk is read and encrypted while this one is paced and sent.
-      let next = seal(0);
-      for (let i = 0; i < meta.n; i++) {
+      let next = todo.length ? seal(todo[0]) : null;
+      for (let j = 0; j < todo.length; j++) {
         const chunk = await next;
-        next = i + 1 < meta.n ? seal(i + 1) : null;
+        next = j + 1 < todo.length ? seal(todo[j + 1]) : null;
         next?.catch(() => {}); // a failure is seen when it is awaited
         const sent = await this.ws.sendChunk(devices, chunk, { store, ref, ttl, stored: away, remote, stop: () => this.refused.has(ref) });
         if (!sent) return devices;
-        progress?.(i + 1);
+        progress?.(j + 1);
       }
       await this.ws.presence([this.me.device]); // answered after every chunk before it was handled
       if (this.refused.has(ref)) return devices; // a chunk was refused: nobody got all of it
@@ -1787,14 +1794,18 @@ export class Messenger extends EventTarget {
       // A file message from another conversation may not take over a transfer under way (it would put its own
       // content under the first message's file id).
       if (t.message?.conv !== message?.conv) return;
-      // Another file message with this id in the same conversation: start again with the newer one.
-      await this.dropTransfer(f, t);
+      // Another file message with this id in the same conversation: start again with the newer one, without the
+      // parts of the first (they would be taken for the newer one's).
+      await this.dropTransfer(f, t, true);
       t = undefined;
     }
+    const fresh = !t?.meta; // new here, or only early chunks so far
     t = t ?? this.fileState(f);
     t.meta = meta;
     t.message = message;
     t.updated = Date.now();
+    // Parts stored before (a transfer cut off, then the page reloaded) count: only the rest is asked for.
+    if (fresh) await this.recoverParts(f, t);
     // Chunks that came first are checked and stored as parts now.
     if (t.early.size) {
       const early = [...t.early.keys()].sort((x, y) => x - y);
@@ -1880,7 +1891,7 @@ export class Messenger extends EventTarget {
       if (!own.present.some((d) => d.id === f.from)) return;
       const meta = typeof r.f === "string" && r.f.startsWith("gif:") ? await this.gifMeta(r.f.slice(4)) : (await this.findFileMessage(r.f, r.conv))?.file;
       const read = meta && (await this.store.fileReader(r.f));
-      if (read) await this.streamFile(meta, read, [f.from]);
+      if (read) await this.streamFile(meta, read, [f.from], false, null, 0, [], p.skipParts(r.have, read.n));
     }
   }
 
@@ -1904,7 +1915,7 @@ export class Messenger extends EventTarget {
     if (this.served.size > 1000) this.served.clear();
     this.serving.add(ref);
     try {
-      await this.streamFile(m.file, read, [f.from]);
+      await this.streamFile(m.file, read, [f.from], false, null, 0, [], p.skipParts(r.have, read.n));
     } finally {
       this.serving.delete(ref);
     }
@@ -1924,7 +1935,7 @@ export class Messenger extends EventTarget {
     const online = await this.ws.presence([m.device]);
     if (!online.length) return false;
     await this.grantFor(online, m.file.size);
-    this.ws.relay(online, p.pack({ k: "file-req", f }));
+    this.ws.relay(online, p.pack(this.fileReq(f)));
     return true;
   }
 
@@ -1934,6 +1945,27 @@ export class Messenger extends EventTarget {
    */
   async grantFor(devices, size) {
     for (const d of devices) await this.ws.grant(d, p.queuedBytes(size));
+  }
+
+  /**
+   * Take the parts of `f` that are already stored into a new transfer `t`, and hash those that are in order. They were
+   * stored under this file id by an earlier transfer of the same file message; a part from anything else fails the
+   * final hash, and the file is then dropped and asked for again whole.
+   */
+  async recoverParts(f, t) {
+    for (const i of await this.store.partIndices(f)) if (i < t.meta.n) t.have.add(i);
+    if (t.have.size) await this.hashInOrder(f, t);
+  }
+
+  /** Hash the parts that are here in order, from `t.next` on; `last` is the part just stored (`{ i, bytes }`), if any. */
+  async hashInOrder(f, t, last) {
+    while (t.have.has(t.next)) {
+      const x = last && t.next === last.i ? last.bytes : await this.store.part(f, t.next);
+      if (!x) break;
+      t.hash.update(x);
+      t.total += x.length;
+      t.next++;
+    }
   }
 
   /** Decrypt a chunk with the file key and store it as a part; false if it does not decrypt. */
@@ -1960,13 +1992,7 @@ export class Messenger extends EventTarget {
       this.emit("fileProgress", { f, done: t.have.size, total: t.meta.n });
     }
     // Hash the parts that are now here in order; the one that just came is still in memory.
-    while (t.have.has(t.next)) {
-      const x = t.next === r.i ? bytes : await this.store.part(f, t.next);
-      if (!x) break;
-      t.hash.update(x);
-      t.total += x.length;
-      t.next++;
-    }
+    await this.hashInOrder(f, t, { i: r.i, bytes });
     return true;
   }
 
@@ -1995,6 +2021,15 @@ export class Messenger extends EventTarget {
         this.store.deleteIncoming(f).catch(() => {});
       }
     }
+  }
+
+  /**
+   * A `file-req` for file `f`, naming the parts this device already has (`have`, DESIGN.md §9, step 7), so that the
+   * device asked sends only the rest. Older devices ignore `have` and send the whole file.
+   */
+  fileReq(f, conv) {
+    const have = this.files.get(f)?.have;
+    return { k: "file-req", f, ...(conv ? { conv } : {}), ...(have?.size ? { have: p.haveRanges(have) } : {}) };
   }
 
   async tryAssemble(f) {
@@ -2052,7 +2087,7 @@ export class Messenger extends EventTarget {
     }
     if (asked.length) {
       await this.grantFor(asked, m.file.size);
-      this.ws.relay(asked, p.pack({ k: "file-req", f, conv }));
+      this.ws.relay(asked, p.pack(this.fileReq(f, conv)));
     }
     return asked.length;
   }

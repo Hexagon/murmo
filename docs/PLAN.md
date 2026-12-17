@@ -356,9 +356,11 @@ L longer.
        maintainer decided on 2026-12-17: no vendored ML-KEM in the client, and so none in the server either (a bot
        device must also seal `v: 2` to a prekey with `kem`). Items 5 and the bridge come first meanwhile
 5. [ ] **Resumable file transfers** (M), in two halves that ship apart:
-       - [ ] A receiver that has some parts asks for the rest: `file-req` names the parts it has, and a sender skips
+       - [x] A receiver that has some parts asks for the rest: `file-req` names the parts it has, and a sender skips
              them (older senders send the whole file, as today). Parts kept in IndexedDB count after a reload too, so
-             a 1 GiB file cut off at 900 MiB does not start again
+             a 1 GiB file cut off at 900 MiB does not start again. Done: `have` ranges (`haveRanges`, `skipParts`,
+             `HAVE_RANGES` 256), `recoverParts` in `expectFile`, parts of wanted files kept by `sweepParts`
+             (`DESIGN.md` §9 step 7)
        - [ ] Saving large files part by part in browsers without `showSaveFilePicker` (a service worker that streams
              the download)
 6. [ ] **Group conversations** (L): sender keys carried in the existing per-device envelopes, so groups do not wait for

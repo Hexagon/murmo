@@ -419,6 +419,20 @@ export class Store {
     const r = await req(this.db.transaction("parts").objectStore("parts").get(pk));
     return r ? p.decryptLocal(this.key, r.v, `part:${pk}`) : undefined;
   }
+  /** The tag file `f` is stored under (for `sweepParts`'s `keep`). */
+  async fileTag(f) {
+    return this.tag("file", f);
+  }
+  /** The indices of the parts of file `f` stored so far, lowest first (keys only: nothing is decrypted). */
+  async partIndices(f) {
+    const k = await this.tag("file", f);
+    const keys = await req(this.db.transaction("parts").objectStore("parts").getAllKeys(partsOf(k)));
+    return keys
+      .map((pk) => String(pk).slice(k.length + 1).replace("~", ""))
+      .map(Number)
+      .filter(Number.isSafeInteger)
+      .sort((a, b) => a - b);
+  }
   /** Parts `from` … `from + count - 1` of a file (undefined for a missing one), read in one transaction. */
   async partsByTag(k, from, count) {
     const keys = Array.from({ length: count }, (_, j) => partKey(k, from + j));
@@ -488,9 +502,10 @@ export class Store {
   }
   /**
    * Delete what an interrupted transfer left behind: incoming chunks, and parts of files that never got a header,
-   * last written before `before` (milliseconds since the epoch).
+   * last written before `before` (milliseconds since the epoch). Parts of the files in `keep` (their tags, see
+   * `fileTag`) stay: this device still waits for the rest of them.
    */
-  async sweepParts(before) {
+  async sweepParts(before, keep = new Set()) {
     const tx = this.db.transaction(["files", "parts", "incoming"], "readwrite");
     const files = tx.objectStore("files");
     const sweep = (store, orphanOnly) =>
@@ -501,9 +516,10 @@ export class Store {
           const c = r.result;
           if (!c) return resolve();
           if (c.value.t < before) {
+            const file = c.value.k.slice(0, c.value.k.lastIndexOf(":"));
             if (!orphanOnly) c.delete();
-            else {
-              const head = files.count(c.value.k.slice(0, c.value.k.lastIndexOf(":")));
+            else if (!keep.has(file)) {
+              const head = files.count(file);
               head.onsuccess = () => head.result || tx.objectStore(store).delete(c.value.k);
             }
           }

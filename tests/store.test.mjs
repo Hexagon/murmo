@@ -46,3 +46,16 @@ test("a rewritten or deleted message is read anew", async () => {
   assert.equal(store.decrypted.size, 0);
   store.close();
 });
+
+test("parts of an unfinished file: listed by index, swept after an hour unless the device still waits for the file", async () => {
+  const store = await open("parts");
+  for (const i of [0, 1, 10_001, 5]) await store.putPart("kept", i, p.random(8));
+  await store.putPart("gone", 0, p.random(8));
+  assert.deepEqual(await store.partIndices("kept"), [0, 1, 5, 10_001]);
+  assert.deepEqual(await store.partIndices("none"), []);
+  // Everything is "older" than a time in the future; only the file this device waits for keeps its parts.
+  await store.sweepParts(Date.now() + 1000, new Set([await store.fileTag("kept")]));
+  assert.deepEqual(await store.partIndices("kept"), [0, 1, 5, 10_001]);
+  assert.deepEqual(await store.partIndices("gone"), []);
+  store.close();
+});

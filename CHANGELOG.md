@@ -15,6 +15,9 @@ its section and puts the section in the release notes.
   rootcard log of identities from other servers, messages waiting for another Murmo server that cannot be reached,
   and the browser's push address. On a server with the bridge, the terms have a section on bots, and a bot's request
   and safety code say that its server decrypts what is written to it. The terms are dated 2026-12-17.
+- **A file that was cut off goes on where it stopped.** When a transfer breaks off (a lost connection, a reload, the
+  app closed), the device that asks for the file again says which parts it has, and only the rest is sent. Devices
+  with an older version still send the whole file.
 - A lighter, tighter look: the icon buttons in the bars and the composer have no frame, only a soft background on
   hover. On a phone the top bar is lower with a line under it, and the thread and the composer use more of the
   screen's width. File labels such as WEBM stay on one line.
