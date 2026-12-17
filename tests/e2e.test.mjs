@@ -994,6 +994,64 @@ test("a large file waits for the recipient, who takes it on the device of their 
   await assert.rejects(alice.acceptFile(conv, f), (x) => x.code === "no_file");
 });
 
+test("a transfer cut off goes on where it stopped: the asking device names its parts, the sender sends the rest (DESIGN.md §9 step 7)", async () => {
+  const conv = bob.me.account;
+  alice.askAbove = () => 100_000;
+  const data = noise(10 * p.CHUNK + 1234); // 11 parts
+  try {
+    await alice.sendFile(conv, new File([data], "cut.bin", { type: "application/octet-stream" }));
+  } finally {
+    alice.askAbove = () => p.ASK_ABOVE;
+  }
+  const f = (await alice.messages(conv)).find((m) => m.file?.name === "cut.bin").file.f;
+  await until(async () => (await bob.messages(alice.me.account)).find((m) => m.file?.f === f));
+
+  // As after a reload in the middle of the transfer: parts 0-3 and 6 are stored on Bob's device, and nothing of the
+  // transfer is in memory.
+  const n = p.chunkCount(data.length);
+  for (const i of [0, 1, 2, 3, 6]) await bob.store.putPart(f, i, data.subarray(i * p.CHUNK, (i + 1) * p.CHUNK));
+  bob.files.delete(f); // the page was reloaded: the transfer known from the file message is gone from memory
+  assert.deepEqual(await bob.store.partIndices(f), [0, 1, 2, 3, 6]);
+
+  // Bob takes it: his file-req names what he has, and Alice's device sends the other six parts only.
+  const sentParts = [];
+  const relay = bob.ws.relay;
+  const reqs = [];
+  bob.ws.relay = (to, data) => {
+    reqs.push(p.unpack(data));
+    return relay.call(bob.ws, to, data);
+  };
+  const stream = alice.streamFile;
+  alice.streamFile = async (meta, read, devices, store, progress, ttl, stored, skip) => {
+    for (let i = 0; i < meta.n; i++) if (!skip?.(i)) sentParts.push(i);
+    return stream.call(alice, meta, read, devices, store, progress, ttl, stored, skip);
+  };
+  try {
+    const got = waitFor(bob, "file", (d) => d.f === f, 20000);
+    assert.equal(await bob.acceptFile(alice.me.account, f), true);
+    await got;
+  } finally {
+    bob.ws.relay = relay;
+    alice.streamFile = stream;
+  }
+  assert.deepEqual(reqs.find((r) => r.k === "file-req")?.have, [[0, 4], [6, 7]]);
+  assert.deepEqual(sentParts, [4, 5, 7, 8, 9, 10]);
+  assert.equal(n, 11);
+  assert.deepEqual(await bob.store.file(f), data);
+});
+
+test("a file-req's parts are checked: anything malformed sends the whole file", () => {
+  assert.deepEqual(p.haveRanges(new Set([5, 0, 1, 2, 9, 10])), [[0, 3], [5, 6], [9, 11]]);
+  assert.deepEqual(p.haveRanges(new Set()), []);
+  const many = new Set(Array.from({ length: 1000 }, (_, i) => i * 2));
+  assert.equal(p.haveRanges(many).length, p.HAVE_RANGES); // the rest is sent again
+  const skip = p.skipParts([[0, 3], [5, 6]], 10);
+  assert.deepEqual([...Array(10).keys()].filter((i) => !skip(i)), [3, 4, 6, 7, 8, 9]);
+  for (const bad of [undefined, [], "0-3", [[0]], [[3, 3]], [[-1, 2]], [[0, 11]], [[0, 1.5]], [["0", "1"]], Array(p.HAVE_RANGES + 1).fill([0, 1])]) {
+    assert.equal(p.skipParts(bad, 10), null, JSON.stringify(bad));
+  }
+});
+
 test("binary chunks: a device that does not take them still gets the file, as text", async () => {
   const conv = bob.me.account;
   // Bob's device connects like an older client, without `caps`: the server sends it no binary frames.

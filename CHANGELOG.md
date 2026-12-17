@@ -15,6 +15,9 @@ its section and puts the section in the release notes.
   rootcard log of identities from other servers, messages waiting for another Murmo server that cannot be reached,
   and the browser's push address. On a server with the bridge, the terms have a section on bots, and a bot's request
   and safety code say that its server decrypts what is written to it. The terms are dated 2026-12-17.
+- **A file that was cut off goes on where it stopped.** When a transfer breaks off (a lost connection, a reload, the
+  app closed), the device that asks for the file again says which parts it has, and only the rest is sent. Devices
+  with an older version still send the whole file.
 - **An old share is deleted when the app opens.** Something shared from another app and not sent within an hour was
   kept until the next login, and then offered to whoever logged in. It is now deleted when the app is next opened,
   logged in or not.

@@ -742,6 +742,13 @@ the composer says so before the transfer starts, and account settings show the l
    at once. The sender streams any file it sent in that conversation to a verified device of the contact that asks,
    one stream per file and device at a time and at most once a minute (`SERVE_AGAIN`). A large file (`ask`) is not
    asked for on its own: it waits for *Ta emot*.
+7. **Going on where it stopped.** A `file-req` names the parts the asking device already has, `have: [[from, to],
+   …]` (`to` excluded, at most 256 ranges, `HAVE_RANGES`; parts past them are sent again), and the device asked sends
+   only the others. A malformed `have` is ignored and the whole file is sent, as by devices before this, which ignore
+   the field. Parts are stored as they arrive (§8.1), so they count after a reload too: a file the device waits for
+   (step 6) keeps its parts until it is complete or no longer wanted (`FILE_RETRY`); parts of any other unfinished
+   file are swept an hour after they were written. A part kept from an earlier transfer is checked like the rest:
+   the final hash fails if it does not belong to the file, which is then dropped and asked for whole.
 
 **Large files are taken, not pushed.** A file over 50 MiB (`ASK_ABOVE`) is not streamed or queued to any device,
 since a phone on mobile data should not download hundreds of megabytes because a contact sent them. Its `file` message
@@ -755,7 +762,7 @@ can take it too, or fetch it from that one (step 5). The receipt is sent when th
 message says *waiting for the recipient* until then. The sender's own other devices are not pushed the file either,
 and fetch it with step 5. A file below the limit behaves as before.
 
-Relay frames carry `{ k: "chunk", f, i, n, c }` or `{ k: "file-req", f }` as base64url canonical JSON, or a chunk as
+Relay frames carry `{ k: "chunk", f, i, n, c }` or `{ k: "file-req", f, conv?, have? }` (step 7) as base64url canonical JSON, or a chunk as
 a binary frame (§10.2). Chunks are authenticated by the file key from the signed `file` message and the final hash,
 so the relay needs no extra signature.
 

@@ -49,6 +49,46 @@ export const chunkCount = (size) => Math.max(1, Math.ceil(size / CHUNK));
 export const ASK_ABOVE = 50 * 1024 * 1024;
 /** The most parts a file can have. */
 export const MAX_PARTS = chunkCount(MAX_FILE);
+/** The most ranges a `file-req` names as parts the asking device has (DESIGN.md §9, step 7). */
+export const HAVE_RANGES = 256;
+
+/**
+ * The parts a device has (a Set of indices) as at most HAVE_RANGES ranges `[from, to]` (`to` excluded), lowest first.
+ * Ranges past that many are left out: the sender then sends those parts again, which is safe.
+ */
+export function haveRanges(have) {
+  const out = [];
+  let from = -1;
+  let to = -1;
+  for (const i of [...have].sort((a, b) => a - b)) {
+    if (i === to) to++;
+    else {
+      if (from >= 0) out.push([from, to]);
+      if (out.length >= HAVE_RANGES) return out;
+      from = i;
+      to = i + 1;
+    }
+  }
+  if (from >= 0 && out.length < HAVE_RANGES) out.push([from, to]);
+  return out;
+}
+
+/**
+ * A `file-req`'s `have`, checked against a file of `n` parts: a function telling whether part `i` can be skipped, or
+ * null when there is nothing to skip. Anything malformed is ignored (the whole file is sent, as to older devices).
+ */
+export function skipParts(have, n) {
+  if (!Array.isArray(have) || !have.length || have.length > HAVE_RANGES) return null;
+  const ranges = [];
+  for (const r of have) {
+    if (!Array.isArray(r) || r.length !== 2) return null;
+    const [from, to] = r;
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to <= from || to > n) return null;
+    ranges.push([from, to]);
+  }
+  return (i) => ranges.some(([from, to]) => i >= from && i < to);
+}
+
 /**
  * The largest file shown or played in the conversation: it is put together in memory first (as a `Blob`). Larger
  * files are offered for saving only, written part by part where the browser allows it.
