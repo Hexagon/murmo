@@ -355,14 +355,15 @@ L longer.
        ML-KEM in WebCrypto in all supported browsers (only an experiment in Chrome at the end of 2026), as the
        maintainer decided on 2026-12-17: no vendored ML-KEM in the client, and so none in the server either (a bot
        device must also seal `v: 2` to a prekey with `kem`). Items 5 and the bridge come first meanwhile
-5. [ ] **Resumable file transfers** (M), in two halves that ship apart:
+5. [x] **Resumable file transfers** (M), in two halves that ship apart:
        - [x] A receiver that has some parts asks for the rest: `file-req` names the parts it has, and a sender skips
              them (older senders send the whole file, as today). Parts kept in IndexedDB count after a reload too, so
              a 1 GiB file cut off at 900 MiB does not start again. Done: `have` ranges (`haveRanges`, `skipParts`,
              `HAVE_RANGES` 256), `recoverParts` in `expectFile`, parts of wanted files kept by `sweepParts`
              (`DESIGN.md` §9 step 7)
-       - [ ] Saving large files part by part in browsers without `showSaveFilePicker` (a service worker that streams
-             the download)
+       - [x] Saving large files part by part in browsers without `showSaveFilePicker` (a service worker that streams
+             the download). Done: `client/js/download.js` and `download/<id>` in `client/sw.js`, `GET /download/<id>`
+             answered `204` by the server (`DESIGN.md` §9.5); checked in headless Chrome by `tests/ui-smoke.mjs`
 6. [ ] **Group conversations** (L): sender keys carried in the existing per-device envelopes, so groups do not wait for
        the Double Ratchet and get its protection later without a format change; a sender key ratchets forward per
        message and is replaced when a member or device leaves. MLS later (item 10)

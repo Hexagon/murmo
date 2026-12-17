@@ -9,6 +9,9 @@
 
 import puppeteer from "puppeteer-core";
 import jsQR from "jsqr";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 const BASE = process.env.MURMO_URL ?? "http://127.0.0.1:18100/";
 const shots = process.env.SHOTS ?? "/tmp/murmo-shots";
 (await import("node:fs")).mkdirSync(shots, { recursive: true });
@@ -848,6 +851,40 @@ try {
   // The installed app's offline screen: with the service worker in place, opening the page without a connection
   // shows the worker's own screen in the app's language, and the app again once the connection is back.
   // (Chrome logs the failed loads while offline; those are not counted as problems.)
+  // A large file saved through the service worker where the browser has no save dialog for pages (DESIGN.md §9.5):
+  // the parts written into the stream arrive whole as a download, and the page stays where it is.
+  {
+    const dl = await page("download");
+    const dir = mkdtempSync(join(tmpdir(), "murmo-dl-"));
+    const cdp = await browser.target().createCDPSession();
+    await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir, eventsEnabled: true, browserContextId: dl.browserContext().id });
+    const finished = new Promise((resolve) => cdp.on("Browser.downloadProgress", (e) => ["completed", "canceled"].includes(e.state) && resolve(e.state)));
+    const size = 5 * 48 * 1024 - 1000;
+    const before = dl.url();
+    await dl.evaluate(async (size) => {
+      const m = await import("./js/download.js");
+      if (!(await m.downloadWorker())) throw new Error("no service worker");
+      const w = m.streamedDownload({ name: "stor fil (1).bin", size }).getWriter();
+      for (let i = 0, o = 0; o < size; i++) {
+        const n = Math.min(48 * 1024, size - o);
+        await w.write(new Uint8Array(n).fill(i + 1));
+        o += n;
+      }
+      await w.close();
+    }, size);
+    const state = await Promise.race([finished, sleep(20000).then(() => "timeout")]);
+    if (state !== "completed") throw new Error(`streamed download: ${state}`);
+    const files = readdirSync(dir);
+    if (files.join() !== "stor fil (1).bin") throw new Error(`downloaded: ${files.join()}`);
+    const got = readFileSync(join(dir, files[0]));
+    if (got.length !== size || got[0] !== 1 || got[got.length - 1] !== 5) throw new Error(`downloaded ${got.length} bytes, ${got[0]}…${got.at(-1)}`);
+    if (dl.url() !== before) throw new Error(`the page left for ${dl.url()}`);
+    // An id the worker does not know (used once, or never announced) leaves the page where it is too.
+    const status = await dl.evaluate(async () => (await fetch("download/AAAAAAAAAAAAAAAAAAAAAAAA")).status);
+    if (status !== 204) throw new Error(`unknown download id: ${status}`);
+    await cdp.detach();
+    await dl.browserContext().close();
+  }
   {
     const off = await page("offline");
     await off.evaluate(async () => {
