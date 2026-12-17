@@ -203,17 +203,20 @@ all devices, the client cache fix, the last message in the list, runs of message
 against the code at 0.3.6. Nothing in it loses messages or weakens the encryption; two are claims the code does not
 keep.
 
-- [ ] **A share is kept longer than an hour.** CHANGELOG 0.3.5 and DESIGN §6.12 say a share stays on the device "at
+- [x] **A share is kept longer than an hour.** CHANGELOG 0.3.5 and DESIGN §6.12 say a share stays on the device "at
       most an hour", but the cache `murmo-share` is only checked by `offerShare` (`app.js`), which runs after a login.
       On a device where nobody logs in, the shared files stay unencrypted in the cache until the next login, and are
       then offered to whichever account logs in. Drop an old share when the page starts, logged in or not, and say
-      "until the app is next opened, at most an hour after that" where it is promised
-- [ ] **`POST /share` without limits.** `share_fallback` (`lib.rs`) reads up to 64 MiB of any request, with no rate
+      "until the app is next opened, at most an hour after that" where it is promised. Done: `dropOldShare` at
+      `boot`, DESIGN §6.12
+- [x] **`POST /share` without limits.** `share_fallback` (`lib.rs`) reads up to 64 MiB of any request, with no rate
       limit and no time limit, before it answers. Give it the per-address budget of the other unauthenticated routes
-      and stop reading after a few seconds
-- [ ] **The client build is computed on the async runtime.** `client_build` (`api.rs`) walks and hashes the client
+      and stop reading after a few seconds. Done: 10 a minute per address (`by_addr("share")`), then answered without
+      reading; at most 10 s (`SHARE_DRAIN_TIME`)
+- [x] **The client build is computed on the async runtime.** `client_build` (`api.rs`) walks and hashes the client
       directory under a mutex every 30 s, inside a request; every other request for a client file waits on that mutex
-      meanwhile. Compute it once at start (the directory does not change while the server runs) or on the blocking pool
+      meanwhile. Compute it once at start (the directory does not change while the server runs) or on the blocking pool.
+      Done: read on the blocking pool (`client_build_async`), without holding the cache's lock
 - Checked and found sound: the bridge's API keys are random and looked up by hash; the list's preview of a
   disappearing message shows only that it is one, and the list reads the encrypted store; unread ids are bounded
   (`UNREAD_MAX`) and a `read` comes only from own devices
@@ -349,9 +352,9 @@ L longer.
 4. [ ] **Hybrid post-quantum envelope** (M, `DESIGN.md` §15.2): ML-KEM-768 next to X25519 in signed prekeys,
        envelope `v: 2`. Small change, nothing for the user to do, and it only protects traffic recorded after it ships,
        so it comes early. Downgrade is prevented by the existing rule never to go back to an older prekey. Waits for
-       the maintainer: it adds two dependencies, a vendored pure-JS ML-KEM in the client (WebCrypto has ML-KEM only as
-       an experiment in Chrome) and an ML-KEM crate in the server, since a bot device must also seal `v: 2` to a prekey
-       with `kem`
+       ML-KEM in WebCrypto in all supported browsers (only an experiment in Chrome at the end of 2026), as the
+       maintainer decided on 2026-12-17: no vendored ML-KEM in the client, and so none in the server either (a bot
+       device must also seal `v: 2` to a prekey with `kem`). Items 5 and the bridge come first meanwhile
 5. [ ] **Resumable file transfers** (M), in two halves that ship apart:
        - [ ] A receiver that has some parts asks for the rest: `file-req` names the parts it has, and a sender skips
              them (older senders send the whole file, as today). Parts kept in IndexedDB count after a reload too, so

@@ -869,6 +869,7 @@ function inApp(on) {
 async function boot() {
   i18n.translatePage();
   const goodInvite = takeInvite();
+  dropOldShare().catch(() => {}); // logged in or not: an old share does not wait for the next login (§6.12)
   try {
     await rc.checkSupport(); // throws unsupported_browser
   } catch {
@@ -1440,6 +1441,19 @@ const SHARE_TTL = 60 * 60 * 1000;
 
 async function dropShare() {
   await caches.delete(SHARE).catch(() => {});
+}
+
+/** The time a share was made, or null when none waits (or it cannot be read). */
+async function shareTime() {
+  if (!globalThis.caches || !(await caches.has(SHARE))) return null;
+  const meta = await (await (await caches.open(SHARE)).match("share/meta"))?.json().catch(() => null);
+  return Number.isFinite(meta?.time) ? meta.time : 0;
+}
+
+/** At every start of the page: a share older than SHARE_TTL is deleted, whoever logs in next. */
+async function dropOldShare() {
+  const t = await shareTime();
+  if (t !== null && !(Date.now() - t < SHARE_TTL)) await dropShare();
 }
 
 /** Offer what another app shared, if anything waits (also after a login: the cache outlives the page). */

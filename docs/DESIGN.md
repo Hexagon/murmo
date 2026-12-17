@@ -545,12 +545,15 @@ share sheet where the browser supports that (Chrome on Android; not iOS). Text, 
 - **Kept on the device.** The share is a `POST /share` (multipart) that the service worker takes (`client/sw.js`): it
   keeps the text and the files in a cache of its own (`murmo-share`), in place of anything shared before, and opens the
   app with `?share`. Nothing is sent to the server. The cache is not encrypted (the files came from another app on the
-  same device) and is deleted when the user has chosen a conversation or cancelled, or found older than an hour.
+  same device) and is deleted when the user has chosen a conversation or cancelled. A share older than an hour is
+  deleted when the app is next opened, logged in or not, so it is not offered to the next login; until the app is
+  opened, nothing runs that could delete it.
 - **Chosen by the user.** After the login (or at once, on a remembered device) the app asks which conversation it is
   for, among the accepted ones. The text is put in the message field; files are sent, as ordinary files (§9), once the
   user confirms. Nothing goes without the user.
 - **Without the worker** (a browser that did not install it), the post reaches the server, which reads the body (up to
-  64 MiB) and drops it, and redirects to the app (§10). The share is lost then; the server keeps nothing of it.
+  64 MiB, for at most 10 seconds, 10 times a minute per address) and drops it, and redirects to the app (§10). The
+  share is lost then; the server keeps nothing of it.
 
 ## 7. Multi-device history
 
@@ -1555,9 +1558,9 @@ it with ML-KEM. A device that never published one gets `v: 1`, as today.
 envelope it cannot open (§12).
 
 **Implementation.**
-- No browser offers ML-KEM in WebCrypto yet. Vendor one small, pinned, pure-JS ML-KEM-768 (as the rootcard core is
-  vendored), checked against the FIPS 203 known-answer vectors in `tests/`. Switch to WebCrypto once it is in all
-  supported browsers.
+- No browser offers ML-KEM in WebCrypto yet (Chrome only as an experiment). This step waits until all supported
+  browsers do: the maintainer chose not to vendor a pure-JS ML-KEM (decided 2026-12-17). The server then needs an
+  ML-KEM crate too, for the bot device (§16.2), which also seals `v: 2` to a prekey with `kem`.
 - The decapsulation key is then bytes in page memory, not a non-extractable `CryptoKey`. It is stored encrypted under
   the local key like the other private keys (§8) and wiped when the prekey is deleted. Script in the page can read it
   (T5, AR1 already cover that); the X25519 half stays non-extractable, so nothing is weaker than today.

@@ -283,7 +283,7 @@ fn host_key(path: &str) -> std::io::Result<[u8; 32]> {
 /// browser that cached a file once would be told "not modified" after every upgrade and keep the old client (a mix
 /// of old and new modules). One `ETag` for all files: any change of the client makes the browser fetch them again.
 async fn client_cache(State(app): State<Arc<App>>, mut req: Request, next: Next) -> Response {
-    let Some(build) = api::client_build(&app.cfg.client_dir) else {
+    let Some(build) = api::client_build_async(&app.cfg.client_dir).await else {
         return next.run(req).await;
     };
     let etag = format!("\"{build}\"");
@@ -389,21 +389,32 @@ async fn security_headers(State(app): State<Arc<App>>, req: Request, next: Next)
     res
 }
 
-/// How much of a share is read (and dropped) when the service worker did not take it.
+/// How much of a share is read (and dropped) when the service worker did not take it, and for how long.
 const SHARE_DRAIN: usize = 64 * 1024 * 1024;
+const SHARE_DRAIN_TIME: Duration = Duration::from_secs(10);
 
 /// The installed app's share target (client/manifest.webmanifest) is taken by its service worker. Should the worker
 /// not be there, the post comes here and the app is opened without it. The body is read and dropped, never kept, so
-/// that the browser gets an answer instead of a closed connection.
-async fn share_fallback(req: Request) -> Redirect {
+/// that the browser gets an answer instead of a closed connection: at most `SHARE_DRAIN` bytes for at most
+/// `SHARE_DRAIN_TIME`, and 10 times a minute per address (after that the answer comes without reading the body).
+async fn share_fallback(
+    State(app): State<Arc<App>>,
+    ClientAddr(addr): ClientAddr,
+    req: Request,
+) -> Redirect {
     use futures_util::StreamExt;
-    let mut body = req.into_body().into_data_stream();
-    let mut read = 0usize;
-    while let Some(Ok(chunk)) = body.next().await {
-        read += chunk.len();
-        if read > SHARE_DRAIN {
-            break;
-        }
+    if app.limits.by_addr("share", addr, 10, 60).is_ok() {
+        let mut body = req.into_body().into_data_stream();
+        let drain = async {
+            let mut read = 0usize;
+            while let Some(Ok(chunk)) = body.next().await {
+                read += chunk.len();
+                if read > SHARE_DRAIN {
+                    break;
+                }
+            }
+        };
+        let _ = tokio::time::timeout(SHARE_DRAIN_TIME, drain).await;
     }
     Redirect::to("/")
 }

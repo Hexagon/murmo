@@ -86,3 +86,12 @@ test("a share without the service worker opens the app, and its body is not kept
   assert.equal(r.headers.get("location"), "/");
   assert.equal((await fetch(`${ORIGIN}/share`)).status, 405);
 });
+
+test("shares without the service worker are answered at once beyond 10 a minute per address", async () => {
+  // The test above took one of the 10; the rest are read, and after them the answer comes without reading the body.
+  for (let i = 0; i < 12; i++) {
+    const r = await fetch(`${ORIGIN}/share`, { method: "POST", body: "x".repeat(100), redirect: "manual" });
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.get("location"), "/");
+  }
+});

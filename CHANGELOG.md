@@ -9,7 +9,18 @@ its section and puts the section in the release notes.
 
 ## Unreleased
 
-Nothing yet.
+**For users**
+
+- **An old share is deleted when the app opens.** Something shared from another app and not sent within an hour was
+  kept until the next login, and then offered to whoever logged in. It is now deleted when the app is next opened,
+  logged in or not.
+
+**For operators**
+
+- **`POST /share` has limits.** Without the service worker, the server reads such a post for at most 10 seconds and
+  only 10 times a minute per address before it answers.
+- The client build (`build` in `/api/v1/info`, and the ETag of the client's files) is read from disk on the blocking
+  pool, so requests no longer wait for each other while it is read.
 
 ## 0.3.6 (2026-12-15)
 
