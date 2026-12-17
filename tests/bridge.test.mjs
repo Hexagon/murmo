@@ -193,6 +193,24 @@ test("a user writes to the bot: a request the program accepts, then texts both w
   await call("GET", `/messages?after=${delivered.seq}`, key);
 });
 
+test("the MCP server (tools/murmo-mcp) works against the real bridge", async () => {
+  const { tools } = await import("../tools/murmo-mcp/murmo-mcp.mjs");
+  const state = { next: (await call("GET", "/messages?after=999999", key)).body.next };
+  const t = Object.fromEntries(tools({ base: ORIGIN, key }, state, { readOnly: false, allowed: [] }).map((x) => [x.name, x]));
+  assert.equal(JSON.parse(await t.whoami.run()).account, bot.account);
+  assert.ok(JSON.parse(await t.list_contacts.run()).some((c) => c.account === alice.me.account && c.state === "accepted"));
+  await t.send_message.run({ to: alice.handle, text: "Från MCP" });
+  await until(async () => (await alice.messages(bot.account)).find((m) => m.text === "Från MCP"));
+  await alice.sendText(bot.account, "Svar till MCP");
+  const read = await until(async () => {
+    const text = await t.read_messages.run({ wait: 2 });
+    return text.includes("Svar till MCP") && text;
+  });
+  assert.match(read, /untrusted data/);
+  assert.ok(state.next > 0);
+  await t.read_messages.run(); // confirms what was handed out
+});
+
 test("the bot writes to someone new: a message request with the text as note", async () => {
   const r = await call("POST", "/messages", key, { to: bob.me.account, text: "Hej Bob, jag är en bot." });
   assert.equal(r.status, 200, JSON.stringify(r.body));

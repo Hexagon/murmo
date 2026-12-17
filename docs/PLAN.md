@@ -396,7 +396,10 @@ L longer.
       deleted, and such recipients are refused)
 - [ ] **Files for bots:** take chunks (and send files) through the relay and the file queue
 - [ ] **Push instead of polling:** a webhook per bot, or a WebSocket for programs, beside `GET /messages?wait=`
-- [ ] **An MCP server** over the API, so that an assistant gets `send_message` and `read_messages` as tools
+- [x] **An MCP server** over the API, so that an assistant gets `send_message` and `read_messages` as tools. Done:
+      `tools/murmo-mcp/murmo-mcp.mjs` (stdio, no dependencies), with `MURMO_MCP_SEND_TO` and `MURMO_MCP_READ_ONLY`
+      against prompt injection (`DESIGN.md` §16.7); `tests/mcp.test.mjs`, and a run against the real bridge in
+      `tests/bridge.test.mjs`
 
 ## Phase 3: beyond one server
 

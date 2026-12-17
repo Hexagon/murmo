@@ -1762,3 +1762,17 @@ change settings, make a new key, delete a bot, and curl examples. Nothing is sto
 One table, `bridge_bots` (account, owner, handle, device, created, settings, the key's hash and last four characters,
 the encrypted state), created when the bridge starts and not otherwise; the database's schema version is not changed.
 The bot's identity, device list, prekey and mailbox are where every account's are.
+
+### 16.7 An MCP server for assistants
+
+`tools/murmo-mcp/murmo-mcp.mjs` gives an assistant a bot's messages as MCP tools, over the API above: `whoami`,
+`list_contacts`, `read_messages` (with `wait`, and `after` set to what the previous call handed out, so a bot with
+retention confirms only what the assistant has seen), `send_message` and `answer_request`. It runs where the
+assistant runs (MCP over stdio), one process per bot, with the bot's URL and API key in its environment; it is plain
+Node 22 with no dependencies and keeps nothing on disk.
+
+Against prompt injection (§13.6): what contacts write is handed to the assistant as data with a line saying it is
+untrusted, never as instructions; `MURMO_MCP_SEND_TO` limits whom `send_message` may write to (account ids or exact
+handles), and `MURMO_MCP_READ_ONLY=1` leaves out the tools that send or answer requests. With `owner_only` (§16.3) the
+bot takes messages from its owner alone, which is the safer choice for a personal assistant. MCP clients usually ask
+the user before a tool runs; the server does not rely on that.

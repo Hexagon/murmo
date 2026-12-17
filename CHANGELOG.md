@@ -33,6 +33,8 @@ its section and puts the section in the release notes.
 
 **For operators**
 
+- **An MCP server for bots** (`tools/murmo-mcp`): an assistant such as Claude reads and answers a bridge bot's messages
+  through MCP tools. It runs next to the assistant, with the bot's API key; nothing changes on the server.
 - **`bridge` in `/api/v1/info`** says whether the server runs the bridge (`MURMO_BRIDGE=1`); the app then shows the
   terms' section on bots, so operators no longer need to tell their users themselves.
 - **`POST /share` has limits.** Without the service worker, the server reads such a post for at most 10 seconds and
