@@ -14,6 +14,8 @@ its section and puts the section in the release notes.
 - A lighter, tighter look: the icon buttons in the bars and the composer have no frame, only a soft background on
   hover. On a phone the top bar is lower with a line under it, and the thread and the composer use more of the
   screen's width. File labels such as WEBM stay on one line.
+- On a phone, the composer is one row while it is empty and not being typed in, so the thread gets more room;
+  it opens to full width when you start typing. Conversations in the list sit a little closer together.
 
 **Operators: anything to do?** No.
 
