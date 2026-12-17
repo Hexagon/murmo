@@ -651,8 +651,9 @@ A file that does not fit on the device (`QuotaExceededError`) is deleted at once
 
 A file is put together in memory (as a `Blob`, built a batch of parts at a time) only to be shown or played in the
 conversation: images up to 25 MiB, videos up to 100 MiB (`MAX_INLINE`). Larger files are offered for saving only, and
-where the browser has `showSaveFilePicker` they are written to the chosen file part by part; elsewhere they are
-handed to the browser as a `Blob` (Chromium keeps large ones on disk, other browsers may hold them in memory).
+they are written part by part: to a file the user picks where the browser has `showSaveFilePicker`, elsewhere through
+the service worker into the browser's downloads (§9.5). Only without either are they handed to the browser as a `Blob`
+(Chromium keeps large ones on disk, other browsers may hold them in memory).
 
 **Showing a long conversation.** A conversation opens with its newest 20 messages; the next 50 older ones are drawn
 when the user scrolls up near the top (or taps *Show older messages*, or the messages do not fill the screen), with
@@ -858,6 +859,27 @@ own filter (*Blockerade kontakter*), never among the others.
   are here, largest first, in select mode, with what the browser reports for the site (`navigator.storage.estimate`).
   Nothing is chosen for the user.
 
+### 9.5 Saving large files
+
+A file up to `MAX_INLINE` (100 MiB) is put together as a `Blob` and saved. A larger one is written part by part, so it
+is never in memory whole:
+
+- Where the browser lets a page pick a file to write (`showSaveFilePicker`, Chromium on a computer), into that file.
+- Elsewhere (Firefox, Chrome on Android), through the service worker (`client/js/download.js`, `client/sw.js`). The page
+  makes a random id, hands the worker a `MessagePort` with the id, the file's name and size, and opens
+  `download/<id>`. The worker answers that request with an attachment whose body is a stream: each time the browser
+  wants more, it asks the page for a part over the port, and the page reads it from its encrypted store, decrypts it
+  and sends it. The page stays where it is (the answer is an attachment), and nothing is stored on the way. An id is
+  used once, kept at most a minute if it is never opened, and answered with `204 No Content` when unknown (by the
+  worker, or by the server should the request reach it), so a stale id never takes the page away. Cancelling in the
+  browser's downloads stops the page from reading further. The page registers the worker for this if it has not
+  already (it is the same worker that gives notifications and the offline screen, §10.1).
+- Where neither works (no worker, or it never asks for a part within 30 seconds, `DOWNLOAD_START`), the file is
+  put together as a `Blob` and saved as before.
+
+The decrypted parts pass through the worker, which runs in the page's origin like the page itself; they reach the
+browser's downloads as they would from a `Blob`.
+
 ## 10. Server API (v1)
 
 All bodies are canonical JSON. Errors are `{ "error": "<code>" }`.
@@ -878,6 +900,7 @@ All bodies are canonical JSON. Errors are `{ "error": "<code>" }`.
 | POST | `/api/v1/federation/deliver` | server signature | envelopes from another Murmo server (§14.3) |
 | POST | `/api/v1/federation/relay`, `/presence`, `/space` | server signature | file chunks, presence and room in the file queue for another server's users (§14.6) |
 | any | `/bridge/…` | owner session, bot key | only with `MURMO_BRIDGE=1`: the owners' pages and the bots' API (§16.4) |
+| GET | `/download/<id>` | – | answered by the service worker (§9.5); should it reach the server, `204 No Content`, so that the page stays as it is |
 | POST | `/share` | – | the installed app's share target when its service worker did not take it: the body is read (up to 64 MiB) and dropped, and the answer is a redirect to `/` (§6.12) |
 
 `info` fields: `v` (1), `origin` and `origins` (every origin this server answers for), `home` (its rootcard home),
@@ -987,7 +1010,8 @@ The same worker gives the installed app (which registers it at once, without not
 it is opened without a connection: `offline.html`, with its style sheet, script and icon, is the only thing it stores.
 Opening a page always goes to the server first, and the stored screen is shown only when that fails, so the app that
 runs is always the one the server serves; the screen says so, and reloads when the connection is back. The worker
-caches no other file and answers no other request.
+caches no other file, and answers only two other requests: the installed app's share target (§6.12) and a large file
+being saved part by part (§9.5), for which a page that has no worker yet registers it.
 
 While the page runs in the background (not frozen), it shows the notification itself with the sender's handle, which
 never leaves the device.

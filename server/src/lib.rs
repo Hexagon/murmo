@@ -419,6 +419,13 @@ async fn share_fallback(
     Redirect::to("/")
 }
 
+/// A large file is saved through the service worker, which answers `GET /download/<id>` itself (client/sw.js,
+/// DESIGN.md §9.5). Should the request reach the server instead (the worker replaced in between), the answer is
+/// "No Content", so that the page the user is on stays as it is. Nothing is read or kept.
+async fn download_fallback() -> axum::http::StatusCode {
+    axum::http::StatusCode::NO_CONTENT
+}
+
 /// Build the router (also used by tests).
 pub fn router(app: Arc<App>) -> Router {
     let mut r = Router::new()
@@ -461,6 +468,7 @@ pub fn router(app: Arc<App>) -> Router {
             .layer(middleware::from_fn_with_state(app.clone(), client_cache));
         r = r.fallback_service(files);
         r = r.route("/share", post(share_fallback));
+        r = r.route("/download/{id}", get(download_fallback));
     }
     r.layer(middleware::from_fn_with_state(
         app.clone(),

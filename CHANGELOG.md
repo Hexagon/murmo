@@ -18,6 +18,10 @@ its section and puts the section in the release notes.
 - **A file that was cut off goes on where it stopped.** When a transfer breaks off (a lost connection, a reload, the
   app closed), the device that asks for the file again says which parts it has, and only the rest is sent. Devices
   with an older version still send the whole file.
+- **Large files are saved part by part in every browser.** A file over 100 MB was put together in memory before it
+  was saved, except where the browser offers a save dialog to pages (Chrome and Edge on a computer). Now it goes
+  through the app's service worker straight into the browser's downloads (Firefox, Chrome on Android), so it no longer
+  needs the memory of the whole file.
 - A lighter, tighter look: the icon buttons in the bars and the composer have no frame, only a soft background on
   hover. On a phone the top bar is lower with a line under it, and the thread and the composer use more of the
   screen's width. File labels such as WEBM stay on one line.
@@ -35,6 +39,8 @@ its section and puts the section in the release notes.
 
 - **`bridge` in `/api/v1/info`** says whether the server runs the bridge (`MURMO_BRIDGE=1`); the app then shows the
   terms' section on bots, so operators no longer need to tell their users themselves.
+- **`GET /download/<id>`** is a new route, answered by the app's service worker. Should the request reach the server,
+  it answers `204 No Content`. A proxy in front of Murmo passes it as it is.
 - **`POST /share` has limits.** Without the service worker, the server reads such a post for at most 10 seconds and
   only 10 times a minute per address before it answers.
 - The client build (`build` in `/api/v1/info`, and the ETag of the client's files) is read from disk on the blocking
