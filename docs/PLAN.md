@@ -196,6 +196,30 @@ against the code at 0.2. Ordered by priority; within a priority, by area. Each i
 - [x] Per-account settings in plain `localStorage` (`app.js:299,307`), against T12. Now in the encrypted store, and
       moved there from `localStorage` at the next login
 
+## Review 2026-12: what came after 0.3
+
+A read-only review of what was added after the 2026-11 review (the bridge after its own security review, unread on
+all devices, the client cache fix, the last message in the list, runs of messages, the share target), checked
+against the code at 0.3.6. Nothing in it loses messages or weakens the encryption; two are claims the code does not
+keep.
+
+- [ ] **A share is kept longer than an hour.** CHANGELOG 0.3.5 and DESIGN §6.12 say a share stays on the device "at
+      most an hour", but the cache `murmo-share` is only checked by `offerShare` (`app.js`), which runs after a login.
+      On a device where nobody logs in, the shared files stay unencrypted in the cache until the next login, and are
+      then offered to whichever account logs in. Drop an old share when the page starts, logged in or not, and say
+      "until the app is next opened, at most an hour after that" where it is promised
+- [ ] **`POST /share` without limits.** `share_fallback` (`lib.rs`) reads up to 64 MiB of any request, with no rate
+      limit and no time limit, before it answers. Give it the per-address budget of the other unauthenticated routes
+      and stop reading after a few seconds
+- [ ] **The client build is computed on the async runtime.** `client_build` (`api.rs`) walks and hashes the client
+      directory under a mutex every 30 s, inside a request; every other request for a client file waits on that mutex
+      meanwhile. Compute it once at start (the directory does not change while the server runs) or on the blocking pool
+- Checked and found sound: the bridge's API keys are random and looked up by hash; the list's preview of a
+  disappearing message shows only that it is one, and the list reads the encrypted store; unread ids are bounded
+  (`UNREAD_MAX`) and a `read` comes only from own devices
+- Still open from 2026-11, waiting for the maintainer: the wording of `help.server.1` and `terms.privacy.1` (above),
+  and the terms for a server with the bridge (below)
+
 ## Adoption: setup, updates and invites
 
 Murmo works, but every new user starts alone and every new server starts with a Rust toolchain. Contacts are only
@@ -324,9 +348,16 @@ L longer.
        of T6: anyone can check what a server serves
 4. [ ] **Hybrid post-quantum envelope** (M, `DESIGN.md` §15.2): ML-KEM-768 next to X25519 in signed prekeys,
        envelope `v: 2`. Small change, nothing for the user to do, and it only protects traffic recorded after it ships,
-       so it comes early. Downgrade is prevented by the existing rule never to go back to an older prekey
-5. [ ] **Resumable file transfers** (M): a receiver that has some parts asks for the rest; saving large files part by
-       part in browsers without `showSaveFilePicker` (a service worker that streams the download)
+       so it comes early. Downgrade is prevented by the existing rule never to go back to an older prekey. Waits for
+       the maintainer: it adds two dependencies, a vendored pure-JS ML-KEM in the client (WebCrypto has ML-KEM only as
+       an experiment in Chrome) and an ML-KEM crate in the server, since a bot device must also seal `v: 2` to a prekey
+       with `kem`
+5. [ ] **Resumable file transfers** (M), in two halves that ship apart:
+       - [ ] A receiver that has some parts asks for the rest: `file-req` names the parts it has, and a sender skips
+             them (older senders send the whole file, as today). Parts kept in IndexedDB count after a reload too, so
+             a 1 GiB file cut off at 900 MiB does not start again
+       - [ ] Saving large files part by part in browsers without `showSaveFilePicker` (a service worker that streams
+             the download)
 6. [ ] **Group conversations** (L): sender keys carried in the existing per-device envelopes, so groups do not wait for
        the Double Ratchet and get its protection later without a format change; a sender key ratchets forward per
        message and is replaced when a member or device leaves. MLS later (item 10)
