@@ -16,6 +16,7 @@ deploy/   compose files, Caddyfile, systemd service
 tests/    protocol, end-to-end, federation and browser smoke tests (Node)
 fuzz/     cargo-fuzz targets
 scripts/  release archives
+tools/    murmo-mcp: an MCP server over the bridge's API, for assistants (Node, no dependencies)
 ```
 
 ## Checks

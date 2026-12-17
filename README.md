@@ -64,7 +64,8 @@ sums: see [docs/HOSTING.md](docs/HOSTING.md#without-containers).
 
 With `MURMO_BRIDGE=1` the server also runs **bots** that any program (an AI assistant, an alert script) can use over
 HTTPS: owners make them at `/bridge/` and get an address and an API key. The server reads what is written to a bot;
-see [docs/HOSTING.md](docs/HOSTING.md#the-bridge) before you turn it on.
+see [docs/HOSTING.md](docs/HOSTING.md#the-bridge) before you turn it on. An assistant that speaks MCP can use a bot through
+[tools/murmo-mcp](tools/murmo-mcp/README.md).
 
 What changed in each release, and what operators have to do about it, is in [CHANGELOG.md](CHANGELOG.md).
 
