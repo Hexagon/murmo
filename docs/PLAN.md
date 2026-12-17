@@ -149,9 +149,9 @@ against the code at 0.2. Ordered by priority; within a priority, by area. Each i
       search (`help.device.4`; `about.3`, `page.check3` say "No directory"); per-conversation retention
       (`help.device.5`); files above 50 MB and the 1 GB limit (`help.files.2`); federation (`help.federation`); a device
       away for 14 days (`help.device.6`)
-- [ ] **In-app help, decision for the maintainer:** `help.server.1` and `terms.privacy.1` against §11 (push endpoints,
-      logs of identities from other homes, the outgoing queue for unreachable servers). Wording proposed in the pull
-      request for the item above
+- [x] **In-app help, decision for the maintainer:** `help.server.1` and `terms.privacy.1` against §11 (push endpoints,
+      logs of identities from other homes, the outgoing queue for unreachable servers). Approved on 2026-12-17 and
+      changed in de/en/es/sv; the database copy before an update was already in `terms.privacy.5`
 
 ### P2: robustness and federation details
 
@@ -220,8 +220,8 @@ keep.
 - Checked and found sound: the bridge's API keys are random and looked up by hash; the list's preview of a
   disappearing message shows only that it is one, and the list reads the encrypted store; unread ids are bounded
   (`UNREAD_MAX`) and a `read` comes only from own devices
-- Still open from 2026-11, waiting for the maintainer: the wording of `help.server.1` and `terms.privacy.1` (above),
-  and the terms for a server with the bridge (below)
+- Open from 2026-11 and done with this review: the wording of `help.server.1` and `terms.privacy.1` (above), and
+  the terms for a server with the bridge (below), approved by the maintainer
 
 ## Adoption: setup, updates and invites
 
@@ -382,9 +382,10 @@ L longer.
       receive over `/bridge/api/v1`. Per bot: retention (0, the default, deletes events as they are handed out; up to
       30 days until confirmed), owner only, accept requests at once. Protocol code in Rust, checked against the real
       client engine (`tests/bridge.test.mjs`). Threats T48–T53, AR6
-- [ ] **Terms and in-app help** (decision for the maintainer): say that on a server with the bridge, what is written
-      to a bot is read by the server and the bot's program. Proposed wording in the pull request; until then
-      `docs/HOSTING.md` asks operators to tell their users
+- [x] **Terms and in-app help** (decision for the maintainer): say that on a server with the bridge, what is written
+      to a bot is read by the server and the bot's program. Approved by the maintainer on 2026-12-17: a terms section
+      `terms.bridge` shown when `/api/v1/info` says `bridge: true`, and `bot.hint`, `bot.request`, `bot.safety` say that
+      the bot's server decrypts what is written to it (de/en/es/sv, `TERMS_DATE` 2026-12-17)
 - [x] **Bots marked in the messenger** (`DESIGN.md` §13.6): a flag in the bot's profile, shown with its request and next
       to the safety code, not only the device label. Done by the signed device label `Murmo Bridge` instead of a new
       flag (`DESIGN.md` §16.2): the same trust, no protocol change; a "Bot" mark by the name, a note in the request and

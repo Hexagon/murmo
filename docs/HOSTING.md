@@ -267,7 +267,8 @@ protocol. Owners log in at `https://<your domain>/bridge/` with a rootcard ident
 Before you turn it on:
 
 - **The server reads what is written to bots.** End-to-end encryption ends at the bridge (THREAT_MODEL T48, AR6). The
-  terms in the app do not say so yet; tell your users if you run it on a public server.
+  terms in the app say so on a server with the bridge (a section "Bots on this server"), and a bot's request and
+  safety code say that its server decrypts what is written to it.
 - **Choose who may make bots** with `MURMO_BRIDGE_OWNERS` (account ids; each owner sees theirs on the bridge page after login). Without
   it, anyone who can log in here (with `MURMO_REMOTE_HOMES`, also anyone with a rootcard.org identity) can make bots.
   The list is checked when an owner logs in, so it only stops new bots: an owner taken off it can no longer log in,

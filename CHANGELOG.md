@@ -11,12 +11,18 @@ its section and puts the section in the release notes.
 
 **For users**
 
+- **The terms and the help say more of what the server keeps.** What the server keeps now also names copies of the
+  rootcard log of identities from other servers, messages waiting for another Murmo server that cannot be reached,
+  and the browser's push address. On a server with the bridge, the terms have a section on bots, and a bot's request
+  and safety code say that its server decrypts what is written to it. The terms are dated 2026-12-17.
 - **An old share is deleted when the app opens.** Something shared from another app and not sent within an hour was
   kept until the next login, and then offered to whoever logged in. It is now deleted when the app is next opened,
   logged in or not.
 
 **For operators**
 
+- **`bridge` in `/api/v1/info`** says whether the server runs the bridge (`MURMO_BRIDGE=1`); the app then shows the
+  terms' section on bots, so operators no longer need to tell their users themselves.
 - **`POST /share` has limits.** Without the service worker, the server reads such a post for at most 10 seconds and
   only 10 times a minute per address before it answers.
 - The client build (`build` in `/api/v1/info`, and the ETag of the client's files) is read from disk on the blocking

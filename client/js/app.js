@@ -775,9 +775,12 @@ function showHelp() {
 // ── terms, privacy and the open beta ────────────────────────────────────────────────────────────────────────────
 
 /** The day the terms below last changed (Unix seconds), shown with them. */
-const TERMS_DATE = Date.UTC(2026, 10, 20) / 1000;
+const TERMS_DATE = Date.UTC(2026, 11, 17) / 1000;
 
-/** The sections of the terms, as HELP; the demo section only on a demo server (`MURMO_DEMO`). */
+/**
+ * The sections of the terms, as HELP; the demo section only on a demo server (`MURMO_DEMO`), the bots section only on
+ * a server that runs the bridge (`MURMO_BRIDGE`, DESIGN.md §16).
+ */
 const termSections = () => [
   ...(isDemo() ? [["terms.demo", 2]] : []),
   ["terms.fed", 3],
@@ -786,6 +789,7 @@ const termSections = () => [
   ["terms.warranty", 3],
   ["terms.use", 4],
   ["terms.privacy", 5],
+  ...(info?.bridge === true ? [["terms.bridge", 1]] : []),
   ["terms.other", 2],
 ];
 

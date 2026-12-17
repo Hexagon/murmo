@@ -876,7 +876,8 @@ All bodies are canonical JSON. Errors are `{ "error": "<code>" }`.
 `info` fields: `v` (1), `origin` and `origins` (every origin this server answers for), `home` (its rootcard home),
 `realm` and `realms`, `homes` (allowed rootcard homes; `["*"]` for any), `file_queue` and, when it is on,
 `file_queue_limits` `{ file, device, sender, account }` (§9), `relay` `{ peer, store }` (what it takes per minute from
-one account for one of its devices, §14.6), `beta`, `demo`, `version`, `source`, `commit` (when built with one),
+one account for one of its devices, §14.6), `beta`, `demo`, `bridge` (it runs the bridge, §16: the terms then say
+what that means for what is written to a bot), `version`, `source`, `commit` (when built with one),
 `release` (built from a version tag), `build` (changes when the served client changes; an open page then offers a
 reload), and when they are on: `federation` `{ key }` (§14.3), `push_key` (§10.1), `giphy` `{ key, rating }` (§9.3).
 

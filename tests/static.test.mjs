@@ -58,6 +58,7 @@ test("client files carry the build as ETag and no file time", async () => {
   assert.match(r.headers.get("etag") ?? "", /^"\d+\.\d+\.\d+.*-[0-9a-f]{16}"$/);
   assert.equal(r.headers.get("cache-control"), "no-cache");
   const info = await (await fetch(`${ORIGIN}/api/v1/info`)).json();
+  assert.equal(info.bridge, false); // no bridge here: the terms have no section on bots
   assert.equal(r.headers.get("etag"), `"${info.build}"`);
 });
 

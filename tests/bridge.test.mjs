@@ -101,6 +101,11 @@ async function ownerLogin(handle, recipient = `${ORIGIN}/bridge`) {
 
 let alice, bob, session, bot, key, secondBot;
 
+test("info says the server runs the bridge, so the app shows the terms' section on bots", async () => {
+  const info = await (await fetch(`${ORIGIN}/api/v1/info`)).json();
+  assert.equal(info.bridge, true);
+});
+
 test("an owner logs in with a rootcard proof and makes a bot", async () => {
   alice = await user("Alice");
   bob = await user("Bob");
