@@ -23,6 +23,8 @@ its section and puts the section in the release notes.
   logged in or not.
 - On a phone, the composer is one row while it is empty and not being typed in, so the thread gets more room;
   it opens to full width when you start typing. Conversations in the list sit a little closer together.
+- On a phone, dialogs open as a sheet from the bottom of the screen, within reach of the thumb. Behind a dialog the
+  app is slightly blurred.
 
 **For operators**
 
