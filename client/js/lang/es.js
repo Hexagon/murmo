@@ -19,6 +19,7 @@ export default {
   "err.too_large": "El archivo es demasiado grande (como máximo 1 GB).",
   "err.storage_full": "No hay espacio para el archivo en este dispositivo.",
   "err.no_file": "El archivo ya no está en este dispositivo.",
+  "err.download_failed": "La descarga no empezó. Inténtalo de nuevo o guarda el archivo en otro navegador.",
   "err.offline": "Ahora mismo no hay conexión con el servidor. Inténtalo de nuevo en un momento.",
   "err.disconnected": "Se perdió la conexión. Inténtalo de nuevo.",
   "err.timeout": "El servidor no respondió. Inténtalo de nuevo.",

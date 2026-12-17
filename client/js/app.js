@@ -10,6 +10,7 @@ import * as qr from "./qr.js";
 import * as giphy from "./giphy.js";
 import { accounts } from "./store.js";
 import * as notify from "./notify.js";
+import { downloadWorker, streamedDownload } from "./download.js";
 import "./install.js";
 import * as i18n from "./i18n.js";
 import { has, t as tr, tn } from "./i18n.js";
@@ -1079,14 +1080,17 @@ function registerForm(body, err, back = null) {
 }
 
 /**
- * Save a received or sent file. One larger than MAX_INLINE is written part by part to a file the user picks, where the
- * browser can (`showSaveFilePicker`), so it is never in memory whole; elsewhere, and for smaller files, it is put
- * together as a Blob and downloaded.
+ * Save a received or sent file. One larger than MAX_INLINE is written part by part, so it is never in memory whole: to
+ * a file the user picks where the browser can (`showSaveFilePicker`), else as a download the service worker streams
+ * (DESIGN.md §9.5). Without either, and for smaller files, it is put together as a Blob and downloaded.
  */
 async function saveFile(f, btn) {
   if (btn.disabled) return;
   btn.disabled = true;
   const label = btn.textContent;
+  const progress = (done, total) => {
+    btn.textContent = `${Math.floor((done / total) * 100)} %`;
+  };
   try {
     if (f.size > p.MAX_INLINE && typeof window.showSaveFilePicker === "function") {
       let handle;
@@ -1096,10 +1100,15 @@ async function saveFile(f, btn) {
         if (x?.name === "AbortError") return; // the user closed the dialog
         throw x;
       }
-      await messenger.writeFile(f.f, await handle.createWritable(), (done, total) => {
-        btn.textContent = `${Math.floor((done / total) * 100)} %`;
-      });
+      await messenger.writeFile(f.f, await handle.createWritable(), progress);
       toast(tr("msg.saved", { name: f.name }));
+    } else if (f.size > p.MAX_INLINE && (await downloadWorker())) {
+      try {
+        await messenger.writeFile(f.f, streamedDownload(f), progress);
+      } catch (x) {
+        if (x?.name === "AbortError") return; // cancelled in the browser's downloads
+        throw x;
+      }
     } else {
       const b = await messenger.fileBlob(f.f, "application/octet-stream");
       if (!b) throw new ApiError(404, "no_file");
