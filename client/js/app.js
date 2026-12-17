@@ -775,9 +775,12 @@ function showHelp() {
 // ── terms, privacy and the open beta ────────────────────────────────────────────────────────────────────────────
 
 /** The day the terms below last changed (Unix seconds), shown with them. */
-const TERMS_DATE = Date.UTC(2026, 10, 20) / 1000;
+const TERMS_DATE = Date.UTC(2026, 11, 17) / 1000;
 
-/** The sections of the terms, as HELP; the demo section only on a demo server (`MURMO_DEMO`). */
+/**
+ * The sections of the terms, as HELP; the demo section only on a demo server (`MURMO_DEMO`), the bots section only on
+ * a server that runs the bridge (`MURMO_BRIDGE`, DESIGN.md §16).
+ */
 const termSections = () => [
   ...(isDemo() ? [["terms.demo", 2]] : []),
   ["terms.fed", 3],
@@ -786,6 +789,7 @@ const termSections = () => [
   ["terms.warranty", 3],
   ["terms.use", 4],
   ["terms.privacy", 5],
+  ...(info?.bridge === true ? [["terms.bridge", 1]] : []),
   ["terms.other", 2],
 ];
 
@@ -869,6 +873,7 @@ function inApp(on) {
 async function boot() {
   i18n.translatePage();
   const goodInvite = takeInvite();
+  dropOldShare().catch(() => {}); // logged in or not: an old share does not wait for the next login (§6.12)
   try {
     await rc.checkSupport(); // throws unsupported_browser
   } catch {
@@ -1440,6 +1445,19 @@ const SHARE_TTL = 60 * 60 * 1000;
 
 async function dropShare() {
   await caches.delete(SHARE).catch(() => {});
+}
+
+/** The time a share was made, or null when none waits (or it cannot be read). */
+async function shareTime() {
+  if (!globalThis.caches || !(await caches.has(SHARE))) return null;
+  const meta = await (await (await caches.open(SHARE)).match("share/meta"))?.json().catch(() => null);
+  return Number.isFinite(meta?.time) ? meta.time : 0;
+}
+
+/** At every start of the page: a share older than SHARE_TTL is deleted, whoever logs in next. */
+async function dropOldShare() {
+  const t = await shareTime();
+  if (t !== null && !(Date.now() - t < SHARE_TTL)) await dropShare();
 }
 
 /** Offer what another app shared, if anything waits (also after a login: the cache outlives the page). */

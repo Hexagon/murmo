@@ -149,9 +149,9 @@ against the code at 0.2. Ordered by priority; within a priority, by area. Each i
       search (`help.device.4`; `about.3`, `page.check3` say "No directory"); per-conversation retention
       (`help.device.5`); files above 50 MB and the 1 GB limit (`help.files.2`); federation (`help.federation`); a device
       away for 14 days (`help.device.6`)
-- [ ] **In-app help, decision for the maintainer:** `help.server.1` and `terms.privacy.1` against §11 (push endpoints,
-      logs of identities from other homes, the outgoing queue for unreachable servers). Wording proposed in the pull
-      request for the item above
+- [x] **In-app help, decision for the maintainer:** `help.server.1` and `terms.privacy.1` against §11 (push endpoints,
+      logs of identities from other homes, the outgoing queue for unreachable servers). Approved on 2026-12-17 and
+      changed in de/en/es/sv; the database copy before an update was already in `terms.privacy.5`
 
 ### P2: robustness and federation details
 
@@ -195,6 +195,33 @@ against the code at 0.2. Ordered by priority; within a priority, by area. Each i
       the spinner turns three times slower
 - [x] Per-account settings in plain `localStorage` (`app.js:299,307`), against T12. Now in the encrypted store, and
       moved there from `localStorage` at the next login
+
+## Review 2026-12: what came after 0.3
+
+A read-only review of what was added after the 2026-11 review (the bridge after its own security review, unread on
+all devices, the client cache fix, the last message in the list, runs of messages, the share target), checked
+against the code at 0.3.6. Nothing in it loses messages or weakens the encryption; two are claims the code does not
+keep.
+
+- [x] **A share is kept longer than an hour.** CHANGELOG 0.3.5 and DESIGN §6.12 say a share stays on the device "at
+      most an hour", but the cache `murmo-share` is only checked by `offerShare` (`app.js`), which runs after a login.
+      On a device where nobody logs in, the shared files stay unencrypted in the cache until the next login, and are
+      then offered to whichever account logs in. Drop an old share when the page starts, logged in or not, and say
+      "until the app is next opened, at most an hour after that" where it is promised. Done: `dropOldShare` at
+      `boot`, DESIGN §6.12
+- [x] **`POST /share` without limits.** `share_fallback` (`lib.rs`) reads up to 64 MiB of any request, with no rate
+      limit and no time limit, before it answers. Give it the per-address budget of the other unauthenticated routes
+      and stop reading after a few seconds. Done: 10 a minute per address (`by_addr("share")`), then answered without
+      reading; at most 10 s (`SHARE_DRAIN_TIME`)
+- [x] **The client build is computed on the async runtime.** `client_build` (`api.rs`) walks and hashes the client
+      directory under a mutex every 30 s, inside a request; every other request for a client file waits on that mutex
+      meanwhile. Compute it once at start (the directory does not change while the server runs) or on the blocking pool.
+      Done: read on the blocking pool (`client_build_async`), without holding the cache's lock
+- Checked and found sound: the bridge's API keys are random and looked up by hash; the list's preview of a
+  disappearing message shows only that it is one, and the list reads the encrypted store; unread ids are bounded
+  (`UNREAD_MAX`) and a `read` comes only from own devices
+- Open from 2026-11 and done with this review: the wording of `help.server.1` and `terms.privacy.1` (above), and
+  the terms for a server with the bridge (below), approved by the maintainer
 
 ## Adoption: setup, updates and invites
 
@@ -324,9 +351,16 @@ L longer.
        of T6: anyone can check what a server serves
 4. [ ] **Hybrid post-quantum envelope** (M, `DESIGN.md` §15.2): ML-KEM-768 next to X25519 in signed prekeys,
        envelope `v: 2`. Small change, nothing for the user to do, and it only protects traffic recorded after it ships,
-       so it comes early. Downgrade is prevented by the existing rule never to go back to an older prekey
-5. [ ] **Resumable file transfers** (M): a receiver that has some parts asks for the rest; saving large files part by
-       part in browsers without `showSaveFilePicker` (a service worker that streams the download)
+       so it comes early. Downgrade is prevented by the existing rule never to go back to an older prekey. Waits for
+       ML-KEM in WebCrypto in all supported browsers (only an experiment in Chrome at the end of 2026), as the
+       maintainer decided on 2026-12-17: no vendored ML-KEM in the client, and so none in the server either (a bot
+       device must also seal `v: 2` to a prekey with `kem`). Items 5 and the bridge come first meanwhile
+5. [ ] **Resumable file transfers** (M), in two halves that ship apart:
+       - [ ] A receiver that has some parts asks for the rest: `file-req` names the parts it has, and a sender skips
+             them (older senders send the whole file, as today). Parts kept in IndexedDB count after a reload too, so
+             a 1 GiB file cut off at 900 MiB does not start again
+       - [ ] Saving large files part by part in browsers without `showSaveFilePicker` (a service worker that streams
+             the download)
 6. [ ] **Group conversations** (L): sender keys carried in the existing per-device envelopes, so groups do not wait for
        the Double Ratchet and get its protection later without a format change; a sender key ratchets forward per
        message and is replaced when a member or device leaves. MLS later (item 10)
@@ -348,9 +382,10 @@ L longer.
       receive over `/bridge/api/v1`. Per bot: retention (0, the default, deletes events as they are handed out; up to
       30 days until confirmed), owner only, accept requests at once. Protocol code in Rust, checked against the real
       client engine (`tests/bridge.test.mjs`). Threats T48–T53, AR6
-- [ ] **Terms and in-app help** (decision for the maintainer): say that on a server with the bridge, what is written
-      to a bot is read by the server and the bot's program. Proposed wording in the pull request; until then
-      `docs/HOSTING.md` asks operators to tell their users
+- [x] **Terms and in-app help** (decision for the maintainer): say that on a server with the bridge, what is written
+      to a bot is read by the server and the bot's program. Approved by the maintainer on 2026-12-17: a terms section
+      `terms.bridge` shown when `/api/v1/info` says `bridge: true`, and `bot.hint`, `bot.request`, `bot.safety` say that
+      the bot's server decrypts what is written to it (de/en/es/sv, `TERMS_DATE` 2026-12-17)
 - [x] **Bots marked in the messenger** (`DESIGN.md` §13.6): a flag in the bot's profile, shown with its request and next
       to the safety code, not only the device label. Done by the signed device label `Murmo Bridge` instead of a new
       flag (`DESIGN.md` §16.2): the same trust, no protocol change; a "Bot" mark by the name, a note in the request and

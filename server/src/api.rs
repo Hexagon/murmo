@@ -108,6 +108,7 @@ pub async fn info(State(app): State<Arc<App>>) -> Response {
         .with("file_queue", app.cfg.file_queue > 0)
         .with("beta", app.cfg.beta)
         .with("demo", app.cfg.demo)
+        .with("bridge", app.cfg.bridge)
         .with("version", env!("CARGO_PKG_VERSION"))
         .with("source", env!("CARGO_PKG_REPOSITORY"));
     if !env!("MURMO_COMMIT").is_empty() {
@@ -161,19 +162,48 @@ pub async fn info(State(app): State<Arc<App>>) -> Response {
                 .into(),
         );
     }
-    if let Some(build) = client_build(&app.cfg.client_dir) {
+    if let Some(build) = client_build_async(&app.cfg.client_dir).await {
         m.insert("build", build.into());
     }
     json(200, &m.into())
 }
 
+/// The last client build read from disk, and when.
+static CLIENT_BUILD: std::sync::Mutex<Option<(std::time::Instant, String)>> =
+    std::sync::Mutex::new(None);
+/// How long a client build read from disk is used before the directory is read again.
+const CLIENT_BUILD_TTL: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The client build read in the last `CLIENT_BUILD_TTL`, if there is one: no disk access, for async code.
+pub fn cached_client_build() -> Option<String> {
+    let cache = CLIENT_BUILD.locked();
+    cache
+        .as_ref()
+        .filter(|(at, _)| at.elapsed() < CLIENT_BUILD_TTL)
+        .map(|(_, build)| build.clone())
+}
+
+/// The client build, read from disk on the blocking pool when the cached one is older than `CLIENT_BUILD_TTL`, so a
+/// request never walks the client directory on the async runtime.
+pub async fn client_build_async(dir: &str) -> Option<String> {
+    if dir.is_empty() {
+        return None;
+    }
+    if let Some(build) = cached_client_build() {
+        return Some(build);
+    }
+    let dir = dir.to_owned();
+    tokio::task::spawn_blocking(move || client_build(&dir))
+        .await
+        .ok()
+        .flatten()
+}
+
 /// An identifier of the client that is served now: it changes when any file of the client changes, so an open page
-/// can offer a reload. Not a security measure. Read from disk at most every 30 seconds.
+/// can offer a reload. Not a security measure. Read from disk at most every 30 seconds; blocking (in async code, use
+/// `client_build_async`). The directory is read without holding the cache's lock, so other requests are not held up.
 pub fn client_build(dir: &str) -> Option<String> {
     use std::hash::Hasher;
-    use std::sync::Mutex;
-    use std::time::{Duration, Instant};
-    static CACHE: Mutex<Option<(Instant, String)>> = Mutex::new(None);
 
     fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -192,11 +222,8 @@ pub fn client_build(dir: &str) -> Option<String> {
     if dir.is_empty() {
         return None;
     }
-    let mut cache = CACHE.locked();
-    if let Some((at, build)) = cache.as_ref()
-        && at.elapsed() < Duration::from_secs(30)
-    {
-        return Some(build.clone());
+    if let Some(build) = cached_client_build() {
+        return Some(build);
     }
     let mut files = Vec::new();
     walk(std::path::Path::new(dir), &mut files);
@@ -211,7 +238,7 @@ pub fn client_build(dir: &str) -> Option<String> {
         h.write(&bytes);
     }
     let build = format!("{}-{:016x}", env!("CARGO_PKG_VERSION"), h.finish());
-    *cache = Some((Instant::now(), build.clone()));
+    *CLIENT_BUILD.locked() = Some((std::time::Instant::now(), build.clone()));
     Some(build)
 }
 
