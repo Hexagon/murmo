@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "murmo-server"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "axum",
  "ed25519-dalek",

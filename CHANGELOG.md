@@ -9,8 +9,19 @@ its section and puts the section in the release notes.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.3.7 (2026-12-18)
+
+Large files go on where they stopped and are saved part by part in every browser, the terms say more of what the
+server keeps, a lighter look, and an MCP server for bridge bots. 0.3.6 was prepared but never tagged; its change is
+here too. Nothing changes in the database. The protocol gains one optional field (`have` in `file-req`), which older
+clients ignore.
+
 **For users**
 
+- **Runs of messages hold together better.** Messages from one side now share one time while each comes within two
+  minutes of the one before, for up to five minutes (it was: the same minute), and sit a little closer.
 - **The terms and the help say more of what the server keeps.** What the server keeps now also names copies of the
   rootcard log of identities from other servers, messages waiting for another Murmo server that cannot be reached,
   and the browser's push address. On a server with the bridge, the terms have a section on bots, and a bot's request
@@ -48,16 +59,8 @@ its section and puts the section in the release notes.
 - The client build (`build` in `/api/v1/info`, and the ETag of the client's files) is read from disk on the blocking
   pool, so requests no longer wait for each other while it is read.
 
-## 0.3.6 (2026-12-15)
-
-A patch release: runs of messages hold together better. Nothing changes in the protocol, the server or the database.
-
-**For users**
-
-- **Runs of messages hold together better.** Messages from one side now share one time while each comes within two
-  minutes of the one before, for up to five minutes (it was: the same minute), and sit a little closer.
-
-**Operators: anything to do?** No. The image tag `…:0.3` gets this release.
+**Operators: anything to do?** No. The image tag `…:0.3` gets this release. The terms are dated 2026-12-17: users
+see the new date when they open them.
 
 ## 0.3.5 (2026-12-11)
 
